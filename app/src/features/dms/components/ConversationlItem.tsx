@@ -48,11 +48,13 @@ export default function ConversationItem(props: ConversationItemProps) {
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2">
           <span className={cn("truncate text-caption", unread && "font-medium")}>
-            {last?.senderId === authId
-              ? "You: "
-              : convo.type === "group"
-                ? `${senderDisplayName(last.senderId, DM_USERS).split(" ")[0]}: `
-                : ""}
+            {!last
+              ? "No messages yet"
+              : last.senderId === authId
+                ? "You: "
+                : convo.type === "group"
+                  ? `${senderDisplayName(last.senderId, DM_USERS).split(" ")[0]}: `
+                  : ""}
             {last?.text ?? ""}
           </span>
           {unread && !convo.isMuted && (

@@ -1,53 +1,101 @@
+import EmptyState from "@components/EmptyState";
+import { primaryButtonClass, smallLabelClass } from "@styles/ui";
+import type { MyTeam, TitleMember } from "../../titles/types";
 import OrgMemberRow from "./OrgMemberRow";
-import type { OrgMember, Organization } from "../types";
 
 interface OrganizationWidgetProps {
-  organization: Organization;
-  members: OrgMember[];
+  team: MyTeam;
+  /** An admin browsing a title with the title picker (admins hold no title, so no "your department" tile) */
+  isAdmin?: boolean;
+  /** Opens a member's profile (you get no button) */
+  onViewProfile?: (member: TitleMember) => void;
+  /** Opens Direct Messages with a teammate (you get no button) */
+  onMessage?: (member: TitleMember) => void;
+  /** Opens the title's group chat */
+  onOpenGroupChat?: (chatId: string) => void;
 }
 
 /**
- * Renders the organization directory:
- * - Summary banner (department · team, team size)
- * - Department / team / lead tiles
- * - Team member list
+ * Renders the people who share a title (the title is the key that groups users):
+ * - Summary banner (title, team size) with a button to the title's group chat
+ * - Title / department / members tiles
+ * - Member list, each with buttons to view their profile and message them
  */
-export default function OrganizationWidget({ organization, members }: OrganizationWidgetProps) {
-  const sameTitleCount = members.filter((m) => m.relation === "Same title").length;
+export default function OrganizationWidget({ team, isAdmin = false, onViewProfile, onMessage, onOpenGroupChat }: OrganizationWidgetProps) {
+  const { title, department, chatId, members } = team;
 
-  const tiles = [
-    { label: "Department", value: organization.department, labelClass: "text-primary" },
-    { label: "Your team", value: organization.team, labelClass: "text-secondary" },
-    { label: "Team lead", value: organization.teamLead, labelClass: "text-tertiary" },
-  ];
+  if (!title) {
+    return (
+      <EmptyState
+        icon="team"
+        message={isAdmin ? "There are no titles yet" : "You don't have a title yet"}
+        hint={
+          isAdmin
+            ? "Add one on Org Setup, then assign it to accounts on Users."
+            : "There's no team to show until an admin gives your account a title."
+        }
+        className="rounded-card border bg-white"
+      />
+    );
+  }
+
+  const departmentNames = [...new Set(members.map((m) => m.department).filter(Boolean))].sort();
+  const departments = departmentNames.length;
+  const tiles = isAdmin
+    ? [
+        { label: "Title", value: title.name },
+        { label: "Departments", value: departmentNames.join(", ") || "—" },
+        { label: "Members", value: `${members.length} ${members.length === 1 ? "person" : "people"}` },
+      ]
+    : [
+        { label: "Title", value: title.name },
+        { label: "Your department", value: department || "—" },
+        { label: "Members", value: `${members.length} people · ${departments} departments` },
+      ];
 
   return (
-    <div className="p-5">
-      <div className="mb-4.5 rounded-xl bg-primary-light px-4 py-3.5">
-        <div className="text-xs font-bold tracking-wider text-primary">YOUR ORGANIZATION</div>
-        <div className="mt-1 text-lg font-bold">
-          {organization.department} · {organization.team}
+    <div>
+      <div className="mb-4.5 flex flex-wrap items-center justify-between gap-3 rounded-card bg-primary-light px-4 py-3.5">
+        <div>
+          <div className="text-xs font-semibold text-primary">{isAdmin ? "Title group" : "Your title group"}</div>
+          <div className="mt-1 text-lg font-bold">{title.name}</div>
+          <p className="mt-1 text-caption text-muted">
+            {isAdmin
+              ? `Everyone with the ${title.name} title. Pick another title above to see its members.`
+              : `Everyone with the ${title.name} title is listed here and in its group chat.`}
+          </p>
         </div>
-        <p className="mt-1 text-caption text-muted">
-          {members.length} people on your direct team, including {sameTitleCount} interns with your title.
-        </p>
+        {chatId && onOpenGroupChat && (
+          <button type="button" onClick={() => onOpenGroupChat(chatId)} className={primaryButtonClass}>
+            Open group chat
+          </button>
+        )}
       </div>
 
       <div className="mb-4.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         {tiles.map((item) => (
-          <div key={item.label} className="rounded-xl border px-3 py-3">
-            <div className={`text-2xs font-bold tracking-wider ${item.labelClass}`}>{item.label.toUpperCase()}</div>
-            <div className="mt-1 text-caption leading-tight font-semibold">{item.value}</div>
+          <div key={item.label} className="rounded-card border bg-white px-3.5 py-3">
+            <div className={smallLabelClass}>{item.label}</div>
+            <div className="mt-1 text-sm leading-tight font-semibold">{item.value}</div>
           </div>
         ))}
       </div>
 
-      <h2 className="mb-2 text-caption font-bold">{organization.team} team</h2>
-      <div className="flex flex-col gap-1">
-        {members.map((member) => (
-          <OrgMemberRow key={member.name} member={member} />
-        ))}
-      </div>
+      <h2 className="mb-2 text-sm font-bold">{title.name} members</h2>
+      {members.length === 0 ? (
+        <EmptyState compact icon="team" message="No one has this title yet" className="rounded-card border bg-white" />
+      ) : (
+        <div className="flex flex-col gap-1">
+          {members.map((member) => (
+            <OrgMemberRow
+              key={member.id}
+              member={member}
+              onViewProfile={member.isMe ? undefined : onViewProfile}
+              onMessage={member.isMe ? undefined : onMessage}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,80 +1,69 @@
-import { useState } from "react";
-import Modal from "@components/Modal";
+import PageHeader from "@components/PageHeader";
+import { widePageClass } from "@styles/ui";
 import AnnouncementsWidget from "../features/announcements/components/AnnouncementsWidget";
 import CalendarWidget from "../features/calendar/components/CalendarWidget";
 import QuickDocsWidget from "../features/quickDocs/components/QuickDocsWidget";
 import QuickLinksNav from "../features/quickLinks/components/QuickLinksNav";
 import TodoWidget from "../features/todo/components/TodoWidget";
+import PriorityTasksWidget from "../features/priorityTasks/components/PriorityTasksWidget";
+import { useMyPriorityTasks } from "../features/priorityTasks/hooks";
+import AvailabilityWidget from "../features/availability/components/AvailabilityWidget";
+import { useMyAvailability } from "../features/availability/hooks";
 import { useAuth } from "../features/login/useAuth";
 import { usePortal } from "../layouts/usePortal";
-
-type ExpandedPanel = "todo" | "calendar" | "announcements" | "docs" | null;
 
 /**
  * Dashboard page (inside `PortalLayout`), includes:
  * - Greeting
  * - Quick links bar
- * - Announcements + to-do on the left, calendar + quick docs on the right
- * - Each card can be expanded into a modal
+ * - Announcements + to-do on the left; priority tasks (light red, always shown),
+ *   availability, calendar + quick docs on the right
  */
 export default function DashboardPage() {
   const { user } = useAuth();
   const { announcements, todos, calendar, docs, quickLinks } = usePortal();
-  const [expanded, setExpanded] = useState<ExpandedPanel>(null);
+  const priorityTasks = useMyPriorityTasks();
+  const { availability } = useMyAvailability();
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const firstName = user?.profile?.preferredName || user?.profile?.name?.split(" ")[0] || "there";
 
-  const close = () => setExpanded(null);
-
   return (
-    <>
-      {/* Greeting */}
-      <div className="mb-6">
-        <h1 className="text-2xl leading-tight font-bold">
-          {greeting}, {firstName}
-        </h1>
+    // The wide page width, so the Announcements column gets room
+    <div className={widePageClass}>
+      <PageHeader title={`${greeting}, ${firstName}`} description="Here's what's new for you today." />
+
+      {/* `data-tour` marks what the walkthrough points at (features/tour/steps.ts) */}
+      <div data-tour="quick-links">
+        <QuickLinksNav linkStore={quickLinks} />
       </div>
 
-      <QuickLinksNav linkStore={quickLinks} />
-
-      {/* Main grid: one column until lg, then a fixed-width right column */}
+      {/* Main grid: one column until lg, then announcements + to-do take the spare width next to a fixed-width right column */}
       <div className="flex flex-col items-start gap-4 lg:flex-row">
         <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
-          <AnnouncementsWidget annStore={announcements} onExpand={() => setExpanded("announcements")} />
-          <TodoWidget todoStore={todos} onExpand={() => setExpanded("todo")} />
+          <div data-tour="announcements">
+            <AnnouncementsWidget annStore={announcements} />
+          </div>
+          <div data-tour="todo">
+            <TodoWidget todoStore={todos} />
+          </div>
         </div>
-        <div className="flex w-full shrink-0 flex-col gap-4 lg:w-85">
-          <CalendarWidget calendarStore={calendar} onExpand={() => setExpanded("calendar")} />
-          <QuickDocsWidget docStore={docs} onExpand={() => setExpanded("docs")} />
+        <div className="flex w-full shrink-0 flex-col gap-4 lg:w-80">
+          <div data-tour="priority-tasks">
+            <PriorityTasksWidget tasks={priorityTasks} />
+          </div>
+          <div data-tour="availability">
+            <AvailabilityWidget availability={availability} />
+          </div>
+          <div data-tour="calendar">
+            <CalendarWidget calendarStore={calendar} />
+          </div>
+          <div data-tour="quick-docs">
+            <QuickDocsWidget docStore={docs} />
+          </div>
         </div>
       </div>
-
-      {/* Expanded modals */}
-      {expanded === "announcements" && (
-        <Modal onClose={close}>
-          <AnnouncementsWidget annStore={announcements} onClose={close} />
-        </Modal>
-      )}
-
-      {expanded === "todo" && (
-        <Modal onClose={close}>
-          <TodoWidget todoStore={todos} onClose={close} />
-        </Modal>
-      )}
-
-      {expanded === "calendar" && (
-        <Modal onClose={close}>
-          <CalendarWidget calendarStore={calendar} onClose={close} />
-        </Modal>
-      )}
-
-      {expanded === "docs" && (
-        <Modal onClose={close}>
-          <QuickDocsWidget docStore={docs} onClose={close} />
-        </Modal>
-      )}
-    </>
+    </div>
   );
 }

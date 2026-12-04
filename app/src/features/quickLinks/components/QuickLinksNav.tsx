@@ -15,7 +15,7 @@ export default function QuickLinksNav({ linkStore }: QuickLinksNavProps) {
   const { links, addLink, removeLink } = linkStore;
 
   return (
-    <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl bg-white p-2">
+    <div className="flex flex-wrap items-center gap-3 rounded-lg bg-white">
       {links.map((link) => (
         <QuickLinkItem key={link.id} link={link} onRemove={removeLink} />
       ))}

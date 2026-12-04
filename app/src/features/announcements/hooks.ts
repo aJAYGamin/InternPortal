@@ -1,28 +1,42 @@
-import { useState } from "react";
-import type { Announcement, AnnouncementStore } from "./types";
-import { ANNOUNCEMENTS } from "./mockData";
+import { useCallback, useEffect, useState } from "react";
+import { announcementsApi } from "../../lib/announcementsApi";
+import { ANNOUNCEMENTS_KEY, subscribe } from "../../lib/mockStore";
+import { titlesApi } from "../../lib/titlesApi";
+import type { Announcement, AnnouncementStore, AudienceTeam, NewAnnouncement } from "./types";
+import { audienceTeams } from "./utils";
 
-/** useAnnouncements controls announcement list and current expanded announcements */
+/**
+ * The announcements list (pinned notices first, then the announcements the user can see),
+ * which ones are expanded, and whether the user may post.
+ * Dismissing hides an announcement for this visit; notices are dismissed for good.
+ */
 export function useAnnouncements(notices: Announcement[] = [], onDismissNotice?: (id: number) => void): AnnouncementStore {
-  const [teamAnns, setTeamAnns] = useState<Announcement[]>(ANNOUNCEMENTS);
+  const [posted, setPosted] = useState<Announcement[]>([]);
+  const [canPost, setCanPost] = useState(false);
+  const [dismissed, setDismissed] = useState<Set<number>>(new Set());
   const [openIds, setOpenIds] = useState<Set<number>>(new Set([1]));
 
-  const anns = [...notices, ...teamAnns];
+  const refresh = useCallback(() => {
+    announcementsApi.listMyAnnouncements().then(({ data }) => {
+      setPosted(data.announcements);
+      setCanPost(data.canPost);
+    });
+  }, []);
 
-  /**
-   * - create new announcement
-   * - add it to announcement list
-   */
-  function pushAnn(title: string, body: string, tag: string): Announcement | null {
-    if (!title.trim()) return null;
+  useEffect(() => {
+    refresh();
+    // A new announcement from someone else (possibly in another tab) shows up right away
+    return subscribe(ANNOUNCEMENTS_KEY, refresh);
+  }, [refresh]);
 
-    const date = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    const ann: Announcement = { id: Date.now(), title: title.trim(), body: body.trim(), date, tag };
+  const anns = [...notices, ...posted.filter((a) => !dismissed.has(a.id))];
 
-    setTeamAnns((a) => [ann, ...a]);
-    setOpenIds((s) => new Set([...s, ann.id]));
-
-    return ann;
+  /** Posts it to the people chosen and opens it; resolves to an error message, or null */
+  async function pushAnn(input: NewAnnouncement): Promise<string | null> {
+    const { data, error } = await announcementsApi.postAnnouncement(input);
+    if (error || !data) return error?.message || "Could not post the announcement";
+    setOpenIds((s) => new Set([...s, data.id]));
+    return null;
   }
 
   /** Toggle the display of announcement's body */
@@ -38,7 +52,7 @@ export function useAnnouncements(notices: Announcement[] = [], onDismissNotice?:
   /** Remove the announcement from the list */
   function deleteAnn(id: number) {
     if (notices.some((n) => n.id === id)) onDismissNotice?.(id);
-    else setTeamAnns((a) => a.filter((x) => x.id !== id));
+    else setDismissed((s) => new Set([...s, id]));
 
     setOpenIds((s) => {
       const n = new Set(s);
@@ -47,21 +61,51 @@ export function useAnnouncements(notices: Announcement[] = [], onDismissNotice?:
     });
   }
 
-  return { anns, openIds, pushAnn, toggleBody, deleteAnn }
+  return { anns, openIds, canPost, refresh, pushAnn, toggleBody, deleteAnn };
 }
 
-{/* usePostAnnouncements controls the form's input */ }
-export function usePostAnnouncements() {
+/**
+ * The new-announcement form: title, body, tag and who it's for. Ticking a team ticks
+ * everyone on it. `post` resolves to an error message, or null once posted.
+ */
+export function usePostAnnouncements(post: (input: NewAnnouncement) => Promise<string | null>, onPosted: () => void) {
   const [composing, setComposing] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [tag, setTag] = useState("General");
+  const [recipientIds, setRecipientIds] = useState<Set<string>>(new Set());
+  const [error, setError] = useState("");
+  const [posting, setPosting] = useState(false);
 
   function reset() {
     setTitle("");
     setBody("");
     setTag("General");
+    setRecipientIds(new Set());
+    setError("");
     setComposing(false);
+  }
+
+  /** Ticks (or unticks) several people at once: a whole team, or everyone */
+  function setPeople(ids: string[], on: boolean) {
+    setRecipientIds((s) => {
+      const n = new Set(s);
+      ids.forEach((id) => (on ? n.add(id) : n.delete(id)));
+      return n;
+    });
+    setError("");
+  }
+
+  async function submit() {
+    if (!title.trim()) return setError("Add a title");
+    if (recipientIds.size === 0) return setError("Choose who should see it");
+
+    setPosting(true);
+    const failure = await post({ title, body, tag, recipientIds: [...recipientIds] });
+    setPosting(false);
+    if (failure) return setError(failure);
+    reset();
+    onPosted();
   }
 
   return {
@@ -69,6 +113,31 @@ export function usePostAnnouncements() {
     title, setTitle,
     body, setBody,
     tag, setTag,
-    reset
-  }
+    recipientIds,
+    togglePerson: (id: string) => setPeople([id], !recipientIds.has(id)),
+    setPeople,
+    error,
+    posting,
+    submit,
+    reset,
+  };
+}
+
+export type PostAnnouncementForm = ReturnType<typeof usePostAnnouncements>;
+
+/** Everyone the user can send an announcement to, grouped by team; null while loading */
+export function useAudienceTeams() {
+  const [teams, setTeams] = useState<AudienceTeam[] | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    titlesApi.listPeople().then(({ data }) => {
+      if (live) setTeams(audienceTeams(data));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  return teams;
 }

@@ -5,6 +5,14 @@ export interface User {
   email: string;
   role: UserRole | null;
   profile: Profile | null;
+  /** Admin-chosen title (the key that groups users); null for admins and until assigned */
+  titleId: string | null;
+  /** Optional free-text extra information next to the title, set by an admin ("" when not set) */
+  department: string;
+  /** Set by an admin: this user may add events and meetings on the Schedule page (admins always can) */
+  canScheduleEvents?: boolean;
+  /** Set by an admin: this user may post announcements and choose who sees them (admins always can) */
+  canPostAnnouncements?: boolean;
 }
 
 export interface Session {

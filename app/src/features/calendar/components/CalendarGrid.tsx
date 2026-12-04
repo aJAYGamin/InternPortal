@@ -18,13 +18,12 @@ interface CalendarGridProps {
  */
 export default function CalendarGrid({ cells, events, selectedDay, selectDay, isCurrentMonth, today }: CalendarGridProps) {
   return (
-    <div className="px-4 pb-1.5">
-      {/* The day cells are square, so the grid is capped (max-w-80, the width it has
-          on the dashboard). Without the cap the cells balloon inside the modal. */}
+    <div className="px-4 pt-3 pb-2">
+      {/* Fixed-height day cells keep the card compact */}
       <div className="mx-auto max-w-80">
-        <div className="mb-1 grid grid-cols-7">
+        <div className="mb-0.5 grid grid-cols-7">
           {DAYS.map((d) => (
-            <div key={d} className="py-0.5 text-center text-xs tracking-wider">
+            <div key={d} className="py-0.5 text-center text-xs font-semibold text-muted">
               {d}
             </div>
           ))}
@@ -43,7 +42,7 @@ export default function CalendarGrid({ cells, events, selectedDay, selectDay, is
                 key={day}
                 onClick={() => selectDay(day)}
                 className={cn(
-                  "relative flex aspect-square w-full items-center justify-center rounded-md text-sm transition-colors",
+                  "relative flex h-8 w-full items-center justify-center rounded-md text-caption transition-colors",
                   isSelected
                     ? "bg-primary text-white"
                     : isToday
@@ -54,7 +53,7 @@ export default function CalendarGrid({ cells, events, selectedDay, selectDay, is
                 {hasEvent && (
                   <span
                     className={cn(
-                      "absolute bottom-1 left-1/2 size-1 -translate-x-1/2 rounded-full",
+                      "absolute bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full",
                       isSelected ? "bg-white/70" : "bg-primary",
                     )}
                   />

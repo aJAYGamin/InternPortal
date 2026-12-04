@@ -16,7 +16,7 @@ The production build is configured for Vercel in `app/vercel.json`, with SPA rou
 | Feature | What it does | Current implementation/status |
 | --- | --- | --- |
 | Sign-in and roles | Sign-in screen, protected routes, role-aware admin access, account menu. Roles are `intern`, `northstar`, and `admin`. | Demo accounts are in `features/login/mockData.ts`. `AuthProvider` reads the mock session. Session and admin user data are stored locally; this is not Supabase Auth. |
-| Dashboard | Greeting, date, overview cards/widgets, expandable feature panels. | Main composition is in `pages/Dashboard.tsx`; widgets are local React state and mock data. |
+| Dashboard | Greeting, date, overview cards/widgets. | Main composition is in `pages/Dashboard.tsx`; widgets are local React state and mock data. |
 | Announcements and notifications | Expand/collapse announcements, post/delete announcements; show and dismiss profile-request outcomes as pinned notices. | Team announcements are in-memory mock state. Approval/rejection notices are stored in localStorage by the request API; no email or push delivery. |
 | To-do list | Create tasks, set priority, assign to self or a teammate/custom assignee, filter mine/delegated/done/all, mark complete, remove completed tasks. | State starts from `INITIAL_TODOS`; in-memory only. No cross-user task sharing or backend persistence. |
 | Hours log | Add entries with date, project, description, and hours; browse the hours view and summary. | Entries start from `INITIAL_HOURS` and are held in component state; no durable storage, approvals, or reporting backend. |
@@ -42,7 +42,7 @@ The production build is configured for Vercel in `app/vercel.json`, with SPA rou
 - **End-to-end portal experience:** Implemented the main authenticated dashboard and distinct profile, history, and admin routes, giving the project a coherent experience beyond isolated UI mockups.
 - **Role-aware access and workflows:** Established intern, NorthStar, and admin role concepts; protected the admin route; built account creation/role assignment and role-specific request-history views.
 - **Profile review workflow:** Implemented profile completion/editing, pending profile-change requests, admin approve/reject decisions and notes, request history, and in-app outcome notices.
-- **Rich dashboard interactions:** Built expandable widgets and functional front-end interactions for announcements, tasks, hours, calendar, documents, and messaging, with forms, filtering, validation, and state updates.
+- **Rich dashboard interactions:** Built dashboard widgets and functional front-end interactions for announcements, tasks, hours, calendar, documents, and messaging, with forms, filtering, validation, and state updates.
 - **Messaging prototype:** Added conversation sorting/selection, unread tracking, message composition, replies, reactions, pinning, and simulated delivery state.
 - **Reusable UI foundation:** Created shared cards, modal, avatar, icon, badge, and color components/styles to keep feature screens visually consistent.
 - **Developer-ready structure:** Organized the app by feature with local TypeScript types and hooks, configured route fallback for Vercel, and included build/lint scripts.

@@ -102,7 +102,7 @@ export default function NewEventForm({ form, post }: NewEventFormProps) {
         </button>
 
         {form.repeat && (
-          <div className="flex flex-col gap-2 rounded-lg border bg-white px-3 py-2.5">
+          <div className="flex flex-col gap-2 rounded-card border bg-white px-3 py-2.5">
             {/* Frequency */}
             <div className="flex flex-wrap gap-1.5">
               {FREQ_OPTIONS.map((f) => (

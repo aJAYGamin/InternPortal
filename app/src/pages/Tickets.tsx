@@ -1,49 +1,74 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router";
+import EmptyState from "@components/EmptyState";
+import SkeletonRows from "@components/Skeleton";
+import { useConfirmed } from "@components/toast/toastContext";
 import { cn } from "@lib/cn";
-import { sectionCardClass, toggleChipClass } from "@styles/ui";
+import PageHeader from "@components/PageHeader";
+import { narrowPageClass, sectionCardClass, toggleChipClass } from "@styles/ui";
 import NewTicketForm from "../features/tickets/components/NewTicketForm";
 import TicketRow from "../features/tickets/components/TicketRow";
 import type { TicketStatus } from "../features/tickets/types";
 import { useAuth } from "../features/login/useAuth";
+import { canAssignTickets, isIntern as isInternRole } from "../features/login/utils";
 import { usePortal } from "../layouts/usePortal";
 
-type Filter = TicketStatus | "all";
+type Filter = TicketStatus | "mine" | "all";
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "open", label: "Open" },
+  { id: "mine", label: "Assigned to me" },
   { id: "resolved", label: "Resolved" },
   { id: "all", label: "All" },
 ];
 
 /**
  * Tickets page: report a technical issue and every member of the digital team
- * gets a notice on their dashboard. The board below is shared; only interns
- * can mark a ticket resolved, and they must say what's new after the fix.
+ * gets a notice on their dashboard. The board below is shared:
+ * - Interns (and Intern Leaders) claim an open ticket, or an admin / Intern Leader assigns it;
+ *   the assignee can unclaim it, and admins / Intern Leaders can unassign it
+ * - Only the assignee can mark it resolved, and must say what's new after the fix
+ * - The intern team is notified when a ticket is claimed, assigned and completed
+ * - `?ticket=<id>` (from the top-bar search) shows every ticket and opens that one
  */
 export default function TicketsPage() {
   const { user } = useAuth();
   const { tickets: store } = usePortal();
-  const canResolve = user?.role === "intern";
-  const { tickets, loading, error, openCount, submit, resolve } = store;
-  const [filter, setFilter] = useState<Filter>("open");
+  const myId = user?.id ?? "";
+  const isIntern = isInternRole(user?.role);
+  const canAssign = canAssignTickets(user?.role);
+  const { tickets, assignees, loading, error, openCount, submit, claim, unclaim, assign, resolve } = store;
+  const confirmed = useConfirmed();
+  const [params] = useSearchParams();
+  const focusId = params.get("ticket");
+  const [filter, setFilter] = useState<Filter>(focusId ? "all" : "open");
+  // A new ticket picked in search while already on this page: show everything so it's in the list
+  const [shownFocus, setShownFocus] = useState(focusId);
+  if (focusId !== shownFocus) {
+    setShownFocus(focusId);
+    if (focusId) setFilter("all");
+  }
 
-  const visible = filter === "all" ? tickets : tickets.filter((t) => t.status === filter);
+  const mine = tickets.filter((t) => t.status === "open" && t.assigneeId === myId);
+  const visible =
+    filter === "all" ? tickets : filter === "mine" ? mine : tickets.filter((t) => t.status === filter);
   const counts: Record<Filter, number> = {
     open: openCount,
+    mine: mine.length,
     resolved: tickets.length - openCount,
     all: tickets.length,
   };
+  // Only interns have tickets of their own
+  const filters = isIntern ? FILTERS : FILTERS.filter((f) => f.id !== "mine");
 
   return (
-    <div className="flex w-full max-w-215 flex-col gap-6">
-      <div>
-        <h1 className="text-xl font-extrabold">Tech Support Tickets</h1>
-        <p className="mt-1 text-sm text-muted">
-          Having a technical issue? Send it here and the whole digital team is notified.
-        </p>
-      </div>
+    <div className={narrowPageClass}>
+      <PageHeader
+        title="Tech Support Tickets"
+        description="Having a technical issue? Send it here and the whole digital team is notified. Interns claim tickets, or an admin or Intern Leader assigns them."
+      />
 
-      <NewTicketForm onSubmit={submit} />
+      <NewTicketForm onSubmit={confirmed(submit, "Ticket sent — the whole team has been notified")} />
 
       {error && <p className="text-caption text-danger">{error}</p>}
 
@@ -51,7 +76,7 @@ export default function TicketsPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5">
           <h2 className="font-bold">Team tickets</h2>
           <div className="flex gap-1.5">
-            {FILTERS.map((f) => {
+            {filters.map((f) => {
               const active = filter === f.id;
               return (
                 <button
@@ -71,14 +96,31 @@ export default function TicketsPage() {
           </div>
         </div>
 
-        {loading || visible.length === 0 ? (
-          <p className="px-6 py-12 text-center text-sm text-subtle">
-            {loading ? "Loading…" : filter === "open" ? "No open tickets — everything's working 🎉" : "No tickets yet"}
-          </p>
+        {loading ? (
+          <SkeletonRows rows={4} avatar label="Loading tickets" />
+        ) : visible.length === 0 ? (
+          <EmptyState
+            icon="tickets"
+            message={filter === "open" ? "No open tickets" : filter === "mine" ? "Nothing assigned to you right now" : "No tickets yet"}
+            hint={filter === "open" ? "Everything's working." : undefined}
+          />
         ) : (
-          <div className="divide-y divide-divider">
+          // Keyed on the searched ticket so its row opens even if the list was already showing
+          <div key={focusId ?? ""} className="divide-y divide-divider">
             {visible.map((t) => (
-              <TicketRow key={t.id} ticket={t} canResolve={canResolve} onResolve={resolve} />
+              <TicketRow
+                key={t.id}
+                focused={t.id === focusId}
+                ticket={t}
+                myId={myId}
+                isIntern={isIntern}
+                canAssign={canAssign}
+                assignees={assignees}
+                onClaim={confirmed(claim, "Ticket claimed")}
+                onUnclaim={confirmed(unclaim, "Ticket unclaimed")}
+                onAssign={confirmed(assign, "Ticket assigned")}
+                onResolve={confirmed(resolve, "Ticket resolved — the team has been told")}
+              />
             ))}
           </div>
         )}

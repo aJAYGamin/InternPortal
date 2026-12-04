@@ -35,6 +35,12 @@ Do not say "tests should pass" or "I didn't run them but...". If you could not r
 (missing tooling, environment error, failing tests you couldn't fix), say the task is
 **not done** and explain why. Never delete, skip (`.skip`, `.only`), or weaken a test to make it pass.
 
+### 1.3 Change the quick tour only when the developer asks
+To save tokens, update the quick tour (`app/src/features/tour/`, and the `data-tour` markers on
+the dashboard widgets and sidebar tabs) **only** when the developer explicitly asks you to.
+Do not update it on your own, even when the dashboard, the pages, or the design change a lot
+and the tour no longer matches them.
+
 ---
 
 ## 2. Project context

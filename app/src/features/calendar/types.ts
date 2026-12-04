@@ -1,10 +1,13 @@
 export interface CalendarEvent {
-  id: number
+  /** Numbers for events added in the widget; "event-<id>" for events from the Schedule page */
+  id: number | string
   day: number
   month: number
   year: number
   title: string
   color: string
+  /** Set for events and meetings scheduled on the Schedule page: they're managed there, not removed here */
+  scheduledId?: string
 }
 
 export type RepeatFreq = "daily" | "weekly" | "monthly" | "yearly"
@@ -24,5 +27,5 @@ export interface PickerCell {
 export interface CalendarStore {
   events: CalendarEvent[],
   addEvent: (event: Omit<CalendarEvent, "id">) => void,
-  removeEvent: (id: number) => void
+  removeEvent: (id: CalendarEvent["id"]) => void
 }

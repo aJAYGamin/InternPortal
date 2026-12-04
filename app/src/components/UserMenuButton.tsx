@@ -6,6 +6,7 @@ import { cn } from "@lib/cn";
 import { ROLE_LABELS, ROLE_BADGE_CLASSES } from "../features/login/mockData";
 import { supabase } from "../lib/supabase";
 import type { User } from "../lib/supabase.types";
+import { useTitles } from "../features/titles/hooks";
 
 interface UserMenuButtonProps {
   currentUser: User;
@@ -18,6 +19,8 @@ export default function UserMenuButton({ currentUser }: UserMenuButtonProps) {
   const [loading, setLoading] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const { nameOf } = useTitles();
+  const title = nameOf(currentUser.titleId);
 
   useEffect(() => {
     function handler(e: MouseEvent) {
@@ -39,18 +42,14 @@ export default function UserMenuButton({ currentUser }: UserMenuButtonProps) {
     }
   }
 
-  const isAdmin = currentUser.role === "admin";
-
-  const items = [
-    { label: "My Profile", icon: "👤", to: "/profile" },
-    // Admins reach Admin and Request History from the sidebar instead
-    ...(isAdmin ? [] : [{ label: "Request History", icon: "📋", to: "/history" }]),
-  ];
+  // Request History (and Admin) are reached from the sidebar
+  const items = [{ label: "My profile", to: "/profile" }];
 
   return (
     <div ref={menuRef} className="relative">
       <button
         onClick={() => setMenuOpen((o) => !o)}
+        aria-expanded={menuOpen}
         className={cn(
           "flex items-center gap-2 rounded-xl border-2 bg-primary-light px-2.5 py-1",
           menuOpen ? "border-primary" : "border-transparent",
@@ -62,9 +61,9 @@ export default function UserMenuButton({ currentUser }: UserMenuButtonProps) {
             {currentUser.profile?.preferredName ?? currentUser.profile?.name ?? currentUser.email}
           </div>
           {currentUser.role && (
-            <div className="text-xs tracking-wide text-primary">
-              {currentUser.profile?.title ? `${currentUser.profile.title} · ` : ""}
-              {ROLE_LABELS[currentUser.role].toUpperCase()}
+            <div className="text-xs text-primary">
+              {title ? `${title} · ` : ""}
+              {ROLE_LABELS[currentUser.role]}
             </div>
           )}
         </div>
@@ -72,7 +71,7 @@ export default function UserMenuButton({ currentUser }: UserMenuButtonProps) {
       </button>
 
       {menuOpen && (
-        <div className="absolute top-full right-0 z-50 mt-2 min-w-50 overflow-hidden rounded-xl border bg-white shadow-lg">
+        <div className="absolute top-full right-0 z-50 mt-2 min-w-50 overflow-hidden rounded-card border bg-white shadow-lg">
           {/* Profile info header */}
           <div className="border-b border-divider px-4 pt-3.5 pb-2.5">
             <div className="text-sm font-bold">{currentUser.profile?.name ?? currentUser.email}</div>
@@ -97,7 +96,7 @@ export default function UserMenuButton({ currentUser }: UserMenuButtonProps) {
                 navigate(item.to);
               }}
               className={cn(MENU_ITEM, "hover:bg-hover")}>
-              <span className="text-base">{item.icon}</span> {item.label}
+              {item.label}
             </button>
           ))}
 
@@ -109,7 +108,7 @@ export default function UserMenuButton({ currentUser }: UserMenuButtonProps) {
               }}
               disabled={loading}
               className={cn(MENU_ITEM, "text-danger hover:bg-red-50")}>
-              <span className="text-base">🚪</span> {loading ? "Signing out…" : "Sign Out"}
+              {loading ? "Signing out…" : "Sign out"}
             </button>
           </div>
         </div>

@@ -1,6 +1,18 @@
+import type { InternshipPeriod } from "../internConfig/types";
+import type { HourEntry } from "./types";
+
 /** `YYYY-MM-DD` key used to match entries to days */
 export function dateKey(date: Date) {
   return date.toISOString().slice(0, 10);
+}
+
+/** True for a real calendar day written as `YYYY-MM-DD` */
+export function isDateKey(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+
+  const date = new Date(value + "T12:00:00Z");
+  // Rejects impossible days such as 2026-02-30 (invalid, or rolled over into March)
+  return !Number.isNaN(date.getTime()) && dateKey(date) === value;
 }
 
 /**
@@ -20,7 +32,61 @@ export function getWeekDates(anchor: Date) {
   });
 }
 
+/** `anchor` moved by whole weeks (negative = back) */
+export function shiftWeeks(anchor: Date, weeks: number) {
+  const next = new Date(anchor);
+  next.setDate(next.getDate() + weeks * 7);
+  return next;
+}
+
 /** Formats a date key as e.g. "Jul 18" */
 export function shortDate(key: string) {
   return new Date(key + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+/** Formats a date key as e.g. "Jul 18, 2026" */
+export function longDate(key: string) {
+  return new Date(key + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+/** True when `date` falls inside the internship; an unset start or end leaves that side open */
+export function isInPeriod(date: string, { startDate, endDate }: InternshipPeriod) {
+  return (!startDate || date >= startDate) && (!endDate || date <= endDate);
+}
+
+/** "Sep 1, 2026 – Dec 19, 2026", "From Sep 1, 2026", "Until …", or null when neither date is set */
+export function formatPeriod({ startDate, endDate }: InternshipPeriod) {
+  if (startDate && endDate) return `${longDate(startDate)} – ${longDate(endDate)}`;
+  if (startDate) return `From ${longDate(startDate)}`;
+  if (endDate) return `Until ${longDate(endDate)}`;
+  return null;
+}
+
+/** Day the log opens on: today, or the internship's last day once it has ended */
+export function initialViewDate(period: InternshipPeriod, today: string) {
+  return period.endDate && today > period.endDate ? period.endDate : today;
+}
+
+export function sumHours(entries: HourEntry[]) {
+  return entries.reduce((s, e) => s + e.hours, 0);
+}
+
+/** Approved hours inside the internship — the only ones that count toward the requirements */
+export function countedEntries(entries: HourEntry[], period: InternshipPeriod) {
+  return entries.filter((e) => e.status === "approved" && isInPeriod(e.date, period));
+}
+
+/** Hours inside the internship still waiting for an admin */
+export function pendingEntries(entries: HourEntry[], period: InternshipPeriod) {
+  return entries.filter((e) => e.status === "pending" && isInPeriod(e.date, period));
+}
+
+/** Hours shown on the day bars: everything except rejected logs */
+export function loggedEntries(entries: HourEntry[]) {
+  return entries.filter((e) => e.status !== "rejected");
+}
+
+/** Rounds away float noise, e.g. 0.1 + 0.2 → 0.3 */
+export function formatHours(hours: number) {
+  return `${Math.round(hours * 100) / 100}h`;
 }

@@ -23,7 +23,7 @@ export default function AddQuickLinkForm({ addLink }: AddQuickLinkFormProps) {
     return (
       <button
         onClick={() => setAdding(true)}
-        className="rounded-lg border border-dashed border-subtle px-2.5 py-2 text-caption font-bold text-primary hover:bg-primary-light">
+        className="rounded-card border border-dashed border-subtle px-2.5 py-2 text-caption font-bold text-primary hover:bg-primary-light">
         Add quick link
       </button>
     );

@@ -1,35 +1,63 @@
+import { useCallback, useState } from "react";
 import { Outlet } from "react-router";
 import { useAuth } from "../features/login/useAuth";
+import Walkthrough from "../features/tour/components/Walkthrough";
+import { useTour } from "../features/tour/hooks";
+import type { User } from "../lib/supabase.types";
+import { ADMIN_PAGES, portalPages } from "./navigation";
 import PortalHeader from "./PortalHeader";
 import PortalSidebar from "./PortalSidebar";
 import { usePortalStores } from "./usePortalStores";
 
 /**
- * Shell for the signed-in portal pages: sidebar on the left (a top bar on
+ * Shell for the signed-in portal pages: sidebar on the left (a slide-in menu on
  * small screens), header + page on the right. Pages read the shared feature
  * stores with `usePortal()`.
  */
 export default function PortalLayout() {
   const { user } = useAuth();
-  const stores = usePortalStores();
-
   if (!user) return null;
+  return <PortalShell user={user} />;
+}
+
+function PortalShell({ user }: { user: User }) {
+  const stores = usePortalStores();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+
+  const isAdmin = user.role === "admin";
+  // The walkthrough visits the sidebar tabs in the order the sidebar shows them
+  const tour = useTour(user, [...portalPages(isAdmin), ...(isAdmin ? ADMIN_PAGES : [])], stores.announcements.canPost);
+  // On phones the menu slides open while the tour points at its tabs
+  const showingTab = tour.open && tour.step?.placement === "side";
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
+    <div className="flex min-h-screen">
       <PortalSidebar
-        isAdmin={user.role === "admin"}
+        isAdmin={isAdmin}
         unreadMessages={stores.dms.totalUnread}
         openTickets={stores.tickets.openCount}
+        open={menuOpen || showingTab}
+        onClose={closeMenu}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <PortalHeader user={user} />
-        {/* flex column so a page can fill the remaining height with flex-1 (Messages does) */}
-        <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-2 py-4">
+        <PortalHeader
+          user={user}
+          stores={stores}
+          menuOpen={menuOpen}
+          onOpenMenu={() => setMenuOpen(true)}
+          onStartTour={tour.start}
+        />
+        {/* The one page inset for every page (matches the header's side padding). Pages are
+            `w-full` with a max width, and items-center centers them horizontally on wide screens.
+            Flex column so a page can fill the remaining height with flex-1 (Messages does). */}
+        <main className="flex w-full flex-1 flex-col items-center px-4 py-6 md:px-8">
           <Outlet context={stores} />
         </main>
       </div>
+
+      {tour.open && <Walkthrough tour={tour} />}
     </div>
   );
 }

@@ -8,6 +8,14 @@ const BADGE_CLASSES: Record<string, string> = {
   Rejected: "bg-red-50 text-danger",
   Ticket: "bg-tertiary/10 text-tertiary",
   Resolved: "bg-secondary/13 text-secondary",
+  Claimed: "bg-amber-500/15 text-amber-700",
+  Assigned: "bg-primary-light text-primary",
+  Unclaimed: "bg-neutral-100 text-muted",
+  "Award Form": "bg-amber-500/15 text-amber-700",
+  "Hours Approval": "bg-primary text-white",
+  Event: "bg-primary-light text-primary",
+  Meeting: "bg-tertiary/10 text-tertiary",
+  Cancelled: "bg-red-50 text-danger",
 };
 
 export default function TagBadge({ label }: { label: string }) {

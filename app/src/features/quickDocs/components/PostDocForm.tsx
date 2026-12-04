@@ -15,7 +15,7 @@ interface PostDocFormProps {
 /** Renders the input form for a new document: title, url and type */
 export default function PostDocForm({ title, setTitle, url, setUrl, type, setType, post }: PostDocFormProps) {
   return (
-    <div className={cn(formPanelClass, "mx-4 mb-3 p-3")}>
+    <div className={cn(formPanelClass, "mx-4 mt-3 mb-1 p-3")}>
       <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Document title…" className={inputClass} />
       <input
         value={url}

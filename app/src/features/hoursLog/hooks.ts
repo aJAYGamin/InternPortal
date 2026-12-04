@@ -1,57 +1,82 @@
 import { useEffect, useState } from "react";
-import { internConfigApi } from "../../lib/internConfigApi";
-import type { HourEntry, HoursStore } from "./types";
-import { DEFAULT_WEEKLY_REQUIREMENT, INITIAL_HOURS, TODAY } from "./mockData";
-import { getWeekDates } from "./utils";
+import { hoursApi } from "../../lib/hoursApi";
+import { DEFAULT_REQUIREMENTS, internConfigApi } from "../../lib/internConfigApi";
+import { REQUESTS_KEY, subscribe } from "../../lib/mockStore";
+import type { InternRequirements, InternshipPeriod } from "../internConfig/types";
+import type { HourEntry, HourLog, HoursStore } from "./types";
+import { TODAY } from "./mockData";
+import { getWeekDates, initialViewDate, isInPeriod, shiftWeeks } from "./utils";
 
-/** `useHoursEntries` controls all hours log entries, include
- * - A list of entries
- * - Add function
- * - The signed-in user's weekly hours requirement (set by admins on Intern Configuration)
+/** `useHoursEntries` controls the signed-in user's hours log, include
+ * - A list of entries (pending, approved and rejected)
+ * - Their requirements and internship dates (set by admins on Hours Log Configuration)
+ * - A submit function; new logs wait for admin approval
  */
 export function useHoursEntries(): HoursStore {
-  const [entries, setEntries] = useState<HourEntry[]>(INITIAL_HOURS);
-  const [weeklyRequirement, setWeeklyRequirement] = useState(DEFAULT_WEEKLY_REQUIREMENT);
+  const [entries, setEntries] = useState<HourEntry[]>([]);
+  const [requirements, setRequirements] = useState<InternRequirements>(DEFAULT_REQUIREMENTS);
+  const [entriesLoaded, setEntriesLoaded] = useState(false);
+  const [requirementsLoaded, setRequirementsLoaded] = useState(false);
 
   useEffect(() => {
-    internConfigApi.getMyWeeklyHours().then(({ data }) => setWeeklyRequirement(data));
+    const loadEntries = () =>
+      hoursApi.listMyHours().then(({ data }) => {
+        setEntries(data);
+        setEntriesLoaded(true);
+      });
+
+    loadEntries();
+    internConfigApi.getMyRequirements().then(({ data }) => {
+      setRequirements(data);
+      setRequirementsLoaded(true);
+    });
+
+    // Statuses change when an admin reviews a log, possibly in another tab
+    return subscribe(REQUESTS_KEY, loadEntries);
   }, []);
 
-  function addEntries(description: string, hours: string, project: string, viewDate: string): boolean {
-    const h = parseFloat(hours);
-    if (!description.trim() || isNaN(h) || h <= 0) return false;
+  async function logHours(log: HourLog): Promise<string | null> {
+    const { data, error } = await hoursApi.logHours(log);
+    if (error || !data) return error?.message ?? "Could not log hours";
 
-    setEntries((es) => [...es, { id: Date.now(), date: viewDate, project, description: description.trim(), hours: h }]);
-
-    return true;
+    setEntries((es) => (es.some((e) => e.id === data.id) ? es : [...es, data]));
+    return null;
   }
 
-  return { entries, addEntries, weeklyRequirement };
+  return { entries, requirements, loading: !entriesLoaded || !requirementsLoaded, logHours };
 }
 
 /**
  * `useHoursWeek` controls which week and day the widget is looking at:
  * - `selectedWeek`: Monday–Friday date keys of the week in view
  * - `viewDate`: the day whose entries are listed (new logs are filed here)
- * - `moveWeek()`: step one week back / forward (never past the current week)
+ * - `moveWeek()`: step one week back / forward, staying inside the internship
+ *   and never past the current week
+ *
+ * Mount it once `period` has loaded: the first week shown is picked from it.
  */
-export function useHoursWeek() {
-  const [weekAnchor, setWeekAnchor] = useState(() => new Date());
-  const [viewDate, setViewDate] = useState(TODAY);
+export function useHoursWeek(period: InternshipPeriod) {
+  const [viewDate, setViewDate] = useState(() => initialViewDate(period, TODAY));
+  const [weekAnchor, setWeekAnchor] = useState(() => new Date(viewDate + "T12:00:00"));
 
   const selectedWeek = getWeekDates(weekAnchor);
   const isCurrentWeek = selectedWeek[0] >= getWeekDates(new Date())[0];
 
-  function moveWeek(direction: -1 | 1) {
-    if (direction === 1 && isCurrentWeek) return;
+  // Paging stops at the weeks holding the internship's first and last days
+  const canGoBack = !period.startDate || getWeekDates(shiftWeeks(weekAnchor, -1))[4] >= period.startDate;
+  const canGoForward = !isCurrentWeek && (!period.endDate || getWeekDates(shiftWeeks(weekAnchor, 1))[0] <= period.endDate);
 
-    const next = new Date(weekAnchor);
-    next.setDate(next.getDate() + direction * 7);
+  function moveWeek(direction: -1 | 1) {
+    if (direction === -1 ? !canGoBack : !canGoForward) return;
+
+    const next = shiftWeeks(weekAnchor, direction);
+    const days = getWeekDates(next);
     setWeekAnchor(next);
-    setViewDate(getWeekDates(next)[0]);
+    // The week the internship starts in may begin before its first day
+    setViewDate(days.find((d) => isInPeriod(d, period)) ?? days[0]);
   }
 
-  return { selectedWeek, isCurrentWeek, viewDate, setViewDate, moveWeek };
+  return { selectedWeek, isCurrentWeek, canGoBack, canGoForward, viewDate, setViewDate, moveWeek };
 }
 
 /**
@@ -59,6 +84,7 @@ export function useHoursWeek() {
  * - A description
  * - An amount of hours
  * - Project types
+ * - The submit state and the last error
  *
  * *Note*: the date of log is controlled by the `HoursLogWidge`'s `viewDate`, not by this hook
  */
@@ -66,17 +92,22 @@ export function usePostHoursLog() {
   const [description, setDescription] = useState("");
   const [hours, setHours] = useState("");
   const [project, setProject] = useState("Engineering");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   function reset() {
     setDescription("");
     setHours("");
     setProject("Engineering");
+    setError("");
   }
 
   return {
     description, setDescription,
     hours, setHours,
     project, setProject,
+    submitting, setSubmitting,
+    error, setError,
     reset
   }
 }

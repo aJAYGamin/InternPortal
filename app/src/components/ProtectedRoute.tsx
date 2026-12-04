@@ -1,3 +1,4 @@
+import SkeletonRows from "./Skeleton";
 import { Navigate, Outlet, useLocation, useOutletContext } from "react-router";
 import { useAuth } from "../features/login/useAuth";
 import type { UserRole } from "../features/login/types";
@@ -14,7 +15,12 @@ export default function ProtectedRoute({ redirectTo = "/login", allow }: Protect
   // Pass the parent's outlet context through when this guard sits inside a layout
   const context = useOutletContext();
 
-  if (loading) return <p className="p-8">Loading…</p>;
+  if (loading)
+    return (
+      <div className="mx-auto w-full max-w-250 p-8">
+        <SkeletonRows rows={4} label="Loading Intern Portal" />
+      </div>
+    );
   if (!user) return <Navigate to={redirectTo} replace state={{ from: location }} />;
   // First login: nothing else is reachable until the profile is filled in
   if (!user.profile && location.pathname !== "/profile") return <Navigate to="/profile" replace />;

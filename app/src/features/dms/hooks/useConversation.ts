@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import type { DmConversation, DmUser } from "../types";
 
 import { appendMessage, buildMessage, updateMessageStatus, toggleMessageReaction } from "../utils/dmMessage";
-import { updateConversationById, sortConversations, getOtherUser, getConvoDisplayName } from "../utils/dmConversation";
+import { updateConversationById, sortConversations, getOtherUser, getConvoDisplayName, startDirectConversation, mergeConversationList } from "../utils/dmConversation";
 
 /**
  * Owns conversation/message *state* and wires it up to the pure helpers in
@@ -29,6 +29,24 @@ export function useDmConversations(authId: string, initialConvos: DmConversation
   const openConvo = useCallback((id: string) => {
     setActiveId(id);
     setConvos(cs => cs.map(c => c.id === id ? { ...c, unreadCount: 0 } : c));
+  }, []);
+
+  // Opens the one-to-one conversation with `user`, starting an empty one if
+  // there isn't one yet (used by Organization's "Message" buttons and by
+  // accepting a friend invitation).
+  const openDirectWith = useCallback((user: DmUser) => {
+    const existing = convos.find((c) => c.type === "direct" && c.participants.some((p) => p.id === user.id));
+    if (existing) return openConvo(existing.id);
+
+    const me = initialConvos.flatMap((c) => c.participants).find((p) => p.id === authId) ?? { id: authId, displayName: "You" };
+    const started = startDirectConversation(me, user);
+    setConvos((cs) => [started, ...cs]);
+    setActiveId(started.id);
+  }, [convos, initialConvos, authId, openConvo]);
+
+  // Adds / refreshes conversations loaded from elsewhere (the title group chats)
+  const mergeConversations = useCallback((incoming: DmConversation[]) => {
+    setConvos(cs => mergeConversationList(cs, incoming));
   }, []);
 
   // Appends an optimistic message immediately, then flips its status to
@@ -70,6 +88,6 @@ export function useDmConversations(authId: string, initialConvos: DmConversation
     // helper
     otherUser, convoName,
     // actions
-    openConvo, sendMessage, toggleReaction, togglePin, toggleMute
+    openConvo, openDirectWith, mergeConversations, sendMessage, toggleReaction, togglePin, toggleMute
   }
 }

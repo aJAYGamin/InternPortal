@@ -1,5 +1,6 @@
 import Card from "@components/Card";
 import CardHeader from "@components/CardHeader";
+import EmptyState from "@components/EmptyState";
 import DocEntry from "./DocEntry";
 import PostDocButton from "./PostDocButton";
 import PostDocForm from "./PostDocForm";
@@ -8,8 +9,6 @@ import type { DocStore } from "../types";
 
 interface QuickDocsWidgetProps {
   docStore: DocStore;
-  onExpand?: () => void;
-  onClose?: () => void;
 }
 
 /**
@@ -17,7 +16,7 @@ interface QuickDocsWidgetProps {
  * - Add document button & form
  * - Document list
  */
-export default function QuickDocsWidget({ docStore, onExpand, onClose }: QuickDocsWidgetProps) {
+export default function QuickDocsWidget({ docStore }: QuickDocsWidgetProps) {
   const { docs, addDoc } = docStore;
   const postDocForm = usePostDoc();
 
@@ -35,8 +34,6 @@ export default function QuickDocsWidget({ docStore, onExpand, onClose }: QuickDo
     <Card>
       <CardHeader
         title="Quick Docs"
-        onExpand={onExpand}
-        onClose={onClose}
         action={<PostDocButton isFormOpen={postDocForm.composing} setFormOpen={postDocForm.setComposing} />}
       />
 
@@ -52,11 +49,9 @@ export default function QuickDocsWidget({ docStore, onExpand, onClose }: QuickDo
         />
       )}
 
-      <div className="flex flex-col gap-0.5 px-5 pb-4.5">
+      <div className="flex flex-col gap-0.5 px-3 py-2.5">
         {docs.length === 0 ? (
-          <p className="py-6 text-center text-sm opacity-45">
-            No documents yet — add one above
-          </p>
+          <EmptyState compact icon="doc" message="No documents yet" hint="Add one with + Add." />
         ) : (
           docs.map((doc) => <DocEntry key={doc.id} doc={doc} />)
         )}

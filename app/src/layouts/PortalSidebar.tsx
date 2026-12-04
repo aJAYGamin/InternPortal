@@ -1,86 +1,107 @@
+import { useEffect } from "react";
 import { NavLink } from "react-router";
+import BrandMark from "@components/BrandMark";
+import Icon from "@icons/Icon";
 import { cn } from "@lib/cn";
+import { navTarget } from "../features/tour/steps";
+import { ADMIN_PAGES, portalPages, type NavItem } from "./navigation";
 
 interface PortalSidebarProps {
   isAdmin: boolean;
   unreadMessages: number;
   openTickets: number;
+  /** Phones and small tablets: the menu is open (it slides in over the page) */
+  open: boolean;
+  onClose: () => void;
 }
 
-interface NavItem {
-  to: string;
-  label: string;
-  badge?: number;
-  /** Screen-reader text for the badge, e.g. "unseen messages" */
-  badgeLabel?: string;
-}
+const BADGE_LABELS = { unreadMessages: "unseen messages", openTickets: "open tickets" } as const;
 
-const NAV_CLASS = "flex overflow-x-auto md:flex-col md:overflow-visible";
-
-/** Sidebar link; NavLink tells us when it matches the current page */
-function SidebarLink({ to, label, badge, badgeLabel }: NavItem) {
+/** Sidebar link with its icon; the current page gets a filled background and a blue bar */
+function SidebarLink({ item, count, onNavigate }: { item: NavItem; count: number; onNavigate: () => void }) {
   return (
     <NavLink
-      to={to}
+      to={item.to}
       end
+      onClick={onNavigate}
+      data-tour={navTarget(item.to)}
       className={({ isActive }) =>
         cn(
-          "flex shrink-0 items-center justify-between border-l-4 border-transparent gap-2 px-3 py-2.5 text-sm transition-colors hover:bg-gray-200 md:w-full",
-          isActive ? "font-bold text-primary bg-primary-light border-primary hover:bg-primary-light" : "font-medium",
+          "group flex items-center gap-3 rounded-r-lg border-l-4 py-2 pr-3 pl-3 text-sm transition-colors",
+          isActive ? "border-primary bg-primary-light font-semibold text-primary" : "border-transparent font-medium text-ink hover:bg-slate-200/60",
         )
       }>
-      <span>{label}</span>
-      {badge !== undefined && badge > 0 && (
-        <span
-          aria-label={`${badge} ${badgeLabel ?? ""}`.trim()}
-          className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-2xs font-bold text-white">
-          {badge}
-        </span>
+      {({ isActive }) => (
+        <>
+          <Icon name={item.icon} className={cn("shrink-0", isActive ? "text-primary" : "text-muted group-hover:text-ink")} />
+          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+          {count > 0 && item.badge && (
+            <span
+              aria-label={`${count} ${BADGE_LABELS[item.badge]}`}
+              className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-2xs font-bold text-white">
+              {count}
+            </span>
+          )}
+        </>
       )}
     </NavLink>
   );
 }
 
 /**
- * Renders the left sidebar:
- * - Portal pages (Dashboard, Direct Messages with unread badge, Hours Log, Organization,
- *   and Tickets last, with an open-ticket badge)
- * - Admin shortcuts, for admins only
- * Below the `md` breakpoint it becomes a horizontal bar above the page.
+ * Left sidebar: the logo, the portal pages (each with an icon; Direct Messages and
+ * Tickets show unread / open counts), and, for admins, the admin pages under an "Admin" heading.
+ * On wide screens it's always shown; below `md` it's a menu that slides in from the left
+ * (opened from the ☰ button in the top bar) and closes on a link, the backdrop or Escape.
  */
-export default function PortalSidebar({ isAdmin, unreadMessages, openTickets }: PortalSidebarProps) {
-  const pages: NavItem[] = [
-    { to: "/", label: "Dashboard" },
-    { to: "/messages", label: "Direct Messages", badge: unreadMessages, badgeLabel: "unseen messages" },
-    { to: "/hours", label: "Hours Log" },
-    { to: "/organization", label: "Organization" },
-    // Keep Tickets last in the navigation
-    { to: "/tickets", label: "Tickets", badge: openTickets, badgeLabel: "open tickets" },
-  ];
+export default function PortalSidebar({ isAdmin, unreadMessages, openTickets, open, onClose }: PortalSidebarProps) {
+  const counts = { unreadMessages, openTickets };
+  const countOf = (item: NavItem) => (item.badge ? counts[item.badge] : 0);
 
-  const adminPages: NavItem[] = [
-    { to: "/admin", label: "Admin" },
-    { to: "/history", label: "Request History" },
-    { to: "/intern-config", label: "Intern Configuration" },
-  ];
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   return (
-    <aside className="flex w-full shrink-0 flex-col border-b border-gray-200 bg-gray-50 md:border-r md:border-b-0 py-4 md:sticky md:top-0 md:h-screen md:w-56 md:py-6">
-      <div className="px-2.5 pt-1 pb-3.5 text-l tracking-widest text-primary md:pb-7">Intern Portal</div>
+    <>
+      {open && <div aria-hidden="true" onClick={onClose} className="fixed inset-0 z-40 bg-slate-900/35 md:hidden" />}
 
-      <nav className={NAV_CLASS}>
-        {pages.map((item) => (
-          <SidebarLink key={item.to} {...item} />
-        ))}
-      </nav>
+      <aside
+        id="portal-sidebar"
+        aria-label="Main menu"
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 w-72 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-slate-50 pt-4 pb-6 shadow-xl",
+          "md:sticky md:top-0 md:z-auto md:flex md:h-screen md:w-60 md:shadow-none",
+          open ? "flex max-md:animate-[drawer-in_0.2s_ease-out]" : "hidden",
+        )}>
+        <div className="mb-5 flex items-center gap-2.5 px-4">
+          <BrandMark />
+          <span className="flex-1 font-bold">Intern Portal</span>
+          <button type="button" onClick={onClose} aria-label="Close menu" className="rounded-md p-1 text-muted hover:bg-slate-200 md:hidden">
+            <Icon name="close" size={18} />
+          </button>
+        </div>
 
-      {isAdmin && (
-        <nav aria-label="Admin" className={cn(NAV_CLASS, "mt-3 border-t border-gray-300 pt-3 md:mt-5 md:pt-4")}>
-          {adminPages.map((item) => (
-            <SidebarLink key={item.to} {...item} />
+        <nav aria-label="Pages" className="flex flex-col gap-0.5 pr-3">
+          {portalPages(isAdmin).map((item) => (
+            <SidebarLink key={item.to} item={item} count={countOf(item)} onNavigate={onClose} />
           ))}
         </nav>
-      )}
-    </aside>
+
+        {isAdmin && (
+          <nav aria-labelledby="admin-nav-heading" className="mt-6 flex flex-col gap-0.5 border-t border-slate-200 pt-4 pr-3">
+            <h2 id="admin-nav-heading" className="mb-1.5 px-4 text-xs font-semibold text-muted">
+              Admin
+            </h2>
+            {ADMIN_PAGES.map((item) => (
+              <SidebarLink key={item.to} item={item} count={countOf(item)} onNavigate={onClose} />
+            ))}
+          </nav>
+        )}
+      </aside>
+    </>
   );
 }
