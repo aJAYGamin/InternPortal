@@ -1,72 +1,127 @@
+import { useConfirmed } from "@components/toast/toastContext";
+import PageHeader from "@components/PageHeader";
 import type { HoursStore } from "../types";
 import { useHoursWeek } from "../hooks";
+import {
+  countedEntries,
+  formatHours,
+  formatPeriod,
+  isInPeriod,
+  loggedEntries,
+  longDate,
+  pendingEntries,
+  sumHours,
+} from "../utils";
 import PostHoursLog from "./PostHoursLog";
 import HoursBar from "./HoursBar";
 import HoursEntry from "./HoursEntry";
 import WeekNavigator from "./WeekNavigator";
-import WeeklyRequirement, { ThursdayReminder } from "./WeeklyRequirement";
+import RequirementCard from "./RequirementCard";
 
 interface HoursLogWidgetProps {
+  /** Mount once `hoursStore.loading` is false: the first week shown depends on the internship dates */
   hoursStore: HoursStore;
 }
 
 /**
- * Full-width Hours Log page content (no card frame, like Organization):
- * - Heading with this week's and all-time totals
- * - Left: weekly requirement progress (+ late-week reminder), week navigation, hours bar
- * - Right: the selected day's entries and the form to log new hours
- * The two columns stack below the `lg` breakpoint.
+ * Hours Log page content:
+ * - Heading with the internship dates and this week's / the internship's approved totals
+ * - Weekly and internship requirement progress, outside the log card
+ * - Log card: week navigation, hours bar, the selected day's entries with their approval
+ *   status, and the form to log new hours
+ *
+ * Only approved hours inside the internship count toward the requirements, and
+ * only days inside the internship can be logged.
  */
 export default function HoursLogWidget({ hoursStore }: HoursLogWidgetProps) {
-  const { entries, addEntries, weeklyRequirement } = hoursStore;
-  const { selectedWeek, isCurrentWeek, viewDate, setViewDate, moveWeek } = useHoursWeek();
+  const { entries, requirements, logHours } = hoursStore;
+  const { startDate, endDate, weeklyHours, internshipHours } = requirements;
+  const { selectedWeek, canGoBack, canGoForward, viewDate, setViewDate, moveWeek } = useHoursWeek(requirements);
+
+  const inWeek = (date: string) => selectedWeek.includes(date);
+  const counted = countedEntries(entries, requirements);
+  const pending = pendingEntries(entries, requirements);
+
+  const weekApproved = sumHours(counted.filter((e) => inWeek(e.date)));
+  const weekPending = sumHours(pending.filter((e) => inWeek(e.date)));
+  const internshipApproved = sumHours(counted);
+  const internshipPending = sumHours(pending);
+  const approvedToDate = sumHours(counted.filter((e) => e.date <= viewDate));
 
   const dayEntries = entries.filter((e) => e.date === viewDate);
-  const dayTotal = dayEntries.reduce((s, e) => s + e.hours, 0);
-  const weekTotal = entries.filter((e) => selectedWeek.includes(e.date)).reduce((s, e) => s + e.hours, 0);
-  const allTimeTotal = entries.reduce((s, e) => s + e.hours, 0);
-  const throughSelectedDay = entries.filter((e) => e.date <= viewDate).reduce((s, e) => s + e.hours, 0);
+  const dayLogged = sumHours(loggedEntries(dayEntries));
 
-  const hoursRemaining = Math.max(weeklyRequirement - weekTotal, 0);
-  // Thursday through Saturday of the current week, while the target isn't met yet
-  const weekday = new Date().getDay();
-  const showReminder = weekday >= 4 && weekday <= 6 && isCurrentWeek && hoursRemaining > 0;
+  const periodLabel = formatPeriod(requirements);
+  const disabledReason = isInPeriod(viewDate, requirements)
+    ? null
+    : startDate && viewDate < startDate
+      ? `Your internship starts on ${longDate(startDate)}. Hours can't be logged before then.`
+      : `Your internship ended on ${longDate(endDate ?? viewDate)}. Hours after that can't be logged.`;
 
-  function logHours(description: string, hours: string, project: string) {
-    return addEntries(description, hours, project, viewDate);
-  }
+  const confirmed = useConfirmed();
+  const submit = confirmed(
+    (description: string, hours: string, project: string) => logHours({ date: viewDate, description, project, hours: parseFloat(hours) }),
+    "Hours logged — waiting for approval",
+  );
 
   return (
     <div className="w-full">
-      <div className="flex flex-wrap items-end justify-between gap-2 px-5 pt-4.5 pb-4">
-        <h1 className="text-xl font-extrabold">Hours Log</h1>
-        <div className="flex flex-col items-end">
-          <span className="text-sm font-bold text-primary">{weekTotal.toFixed(1)}h this week</span>
-          <span className="text-xs text-muted">{allTimeTotal.toFixed(1)}h total</span>
-        </div>
+      <div className="pb-5">
+        <PageHeader
+          title="Hours Log"
+          description={
+            periodLabel ? (
+              <>
+                Internship: <strong className="text-ink">{periodLabel}</strong>
+              </>
+            ) : (
+              "Your internship dates haven't been set yet. Ask an admin to add them."
+            )
+          }
+          actions={
+            <div className="flex flex-col items-end">
+              <span className="text-sm font-bold text-primary">{formatHours(weekApproved)} approved this week</span>
+              <span className="text-xs text-muted">{formatHours(internshipApproved)} approved this internship</span>
+            </div>
+          }
+        />
       </div>
 
-      <div>
+      {/* Requirement progress sits above the log card, side by side from sm up */}
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <RequirementCard label="Weekly requirement" approved={weekApproved} pending={weekPending} requirement={weeklyHours} />
+        <RequirementCard
+          label="Internship requirement"
+          approved={internshipApproved}
+          pending={internshipPending}
+          requirement={internshipHours}
+          tone="purple"
+        />
+      </div>
+
+      <div className="overflow-hidden rounded-card border bg-white">
         {/* Week overview */}
-        <div>
-          <WeeklyRequirement weekTotal={weekTotal} requirement={weeklyRequirement} />
+        <div className="pt-4">
+          <WeekNavigator week={selectedWeek} canGoBack={canGoBack} canGoForward={canGoForward} moveWeek={moveWeek} />
 
-          {showReminder && <ThursdayReminder remaining={hoursRemaining} requirement={weeklyRequirement} />}
-
-          <WeekNavigator week={selectedWeek} isCurrentWeek={isCurrentWeek} moveWeek={moveWeek} />
-
-          <HoursBar entries={entries} week={selectedWeek} viewDate={viewDate} setViewDate={setViewDate} />
+          <HoursBar
+            entries={loggedEntries(entries)}
+            week={selectedWeek}
+            viewDate={viewDate}
+            setViewDate={setViewDate}
+            period={requirements}
+          />
         </div>
 
         {/* Selected day entries + log form */}
-        <div className="flex flex-col border-t border-divider lg:border-t-0 lg:border-l">
+        <div className="flex flex-col border-t border-divider">
           <div className="flex-1 px-5 pt-2.5">
             {/** Date display + number of hours  */}
             <div className="mb-2 flex items-center justify-between text-xs">
-              <span className="tracking-wider">
-                {new Date(viewDate + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }).toUpperCase()}
+              <span className="font-semibold">
+                {new Date(viewDate + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}
               </span>
-              <span className="font-semibold text-primary">{dayTotal.toFixed(1)}h</span>
+              <span className="font-semibold text-primary">{formatHours(dayLogged)} logged</span>
             </div>
 
             {!dayEntries.length ? (
@@ -74,19 +129,19 @@ export default function HoursLogWidget({ hoursStore }: HoursLogWidgetProps) {
             ) : (
               <div className="mb-3 flex flex-col gap-0.5">
                 {dayEntries.map((e) => (
-                  <HoursEntry entry={e} key={e.id} />
+                  <HoursEntry entry={e} key={e.id} outsidePeriod={!isInPeriod(e.date, requirements)} />
                 ))}
               </div>
             )}
 
-            {/** Running total up to and including the selected day */}
+            {/** Running total of approved hours up to and including the selected day */}
             <div className="flex justify-between gap-2.5 border-t border-divider pt-2 pb-3 text-xs text-muted">
-              <span>Total through this day</span>
-              <strong className="text-primary">{throughSelectedDay.toFixed(1)}h logged to date</strong>
+              <span>Approved through this day</span>
+              <strong className="text-primary">{formatHours(approvedToDate)} counted to date</strong>
             </div>
           </div>
 
-          <PostHoursLog logHours={logHours} />
+          <PostHoursLog logHours={submit} disabledReason={disabledReason} />
         </div>
       </div>
     </div>

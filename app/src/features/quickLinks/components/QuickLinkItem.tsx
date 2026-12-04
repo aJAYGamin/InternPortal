@@ -9,19 +9,20 @@ interface QuickLinkItemProps {
 /**
  * Renders one shortcut in the nav bar
  * - Placeholder links (`#`) stay in the same tab, real links open a new one
+ * - Pale blue with black text, a little darker on hover
  * - Hovering shows a small remove button in the corner (`group-hover`)
  */
 export default function QuickLinkItem({ link, onRemove }: QuickLinkItemProps) {
   const isPlaceholder = link.url === "#";
 
   return (
-    <div className="group relative flex items-center rounded-lg border py-1.5 pr-1.5 pl-2 transition-colors border-primary/50">
+    <div className="group relative flex items-center rounded-card border border-primary/15 bg-primary-light py-1.5 pr-1.5 pl-2 text-ink transition-colors hover:border-primary/30 hover:bg-divider">
       <a
         href={link.url}
         target={isPlaceholder ? undefined : "_blank"}
         rel={isPlaceholder ? undefined : "noreferrer"}
         className="flex min-w-0 items-center gap-1.5">
-        <span className="text-sm font-medium whitespace-nowrap group-hover:text-primary">{link.label}</span>
+        <span className="text-sm font-semibold whitespace-nowrap">{link.label}</span>
       </a>
 
       <button

@@ -21,7 +21,6 @@ export default function NewTicketForm({ onSubmit }: NewTicketFormProps) {
   const [category, setCategory] = useState<TicketCategory>(TICKET_CATEGORIES[0]);
   const [urgency, setUrgency] = useState<TicketUrgency>("medium");
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
 
   const canSubmit = title.trim() !== "" && description.trim() !== "" && !busy;
 
@@ -37,7 +36,6 @@ export default function NewTicketForm({ onSubmit }: NewTicketFormProps) {
       setTitle("");
       setDescription("");
       setUrgency("medium");
-      setSent(true);
     }
   }
 
@@ -45,15 +43,12 @@ export default function NewTicketForm({ onSubmit }: NewTicketFormProps) {
     <form onSubmit={handleSubmit} className={cn(formPanelClass, "gap-3 p-4")}>
       <div>
         <label htmlFor="ticket-title" className={labelClass}>
-          WHAT'S WRONG?
+          What's wrong?
         </label>
         <input
           id="ticket-title"
           value={title}
-          onChange={(e) => {
-            setTitle(e.target.value);
-            setSent(false);
-          }}
+          onChange={(e) => setTitle(e.target.value)}
           placeholder="e.g. Can't sign in to GitHub"
           className={cn(inputClass, "w-full")}
         />
@@ -62,7 +57,7 @@ export default function NewTicketForm({ onSubmit }: NewTicketFormProps) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor="ticket-category" className={labelClass}>
-            CATEGORY
+            Category
           </label>
           <select
             id="ticket-category"
@@ -76,7 +71,7 @@ export default function NewTicketForm({ onSubmit }: NewTicketFormProps) {
         </div>
         <div>
           <label htmlFor="ticket-urgency" className={labelClass}>
-            URGENCY
+            Urgency
           </label>
           <select
             id="ticket-urgency"
@@ -94,7 +89,7 @@ export default function NewTicketForm({ onSubmit }: NewTicketFormProps) {
 
       <div>
         <label htmlFor="ticket-description" className={labelClass}>
-          DETAILS
+          Details
         </label>
         <textarea
           id="ticket-description"
@@ -110,7 +105,6 @@ export default function NewTicketForm({ onSubmit }: NewTicketFormProps) {
         <button type="submit" disabled={!canSubmit} className={primaryButtonClass}>
           {busy ? "Sending…" : "Send to digital team"}
         </button>
-        {sent && <span className="text-caption font-semibold text-secondary">✓ Sent — the whole team has been notified.</span>}
       </div>
     </form>
   );

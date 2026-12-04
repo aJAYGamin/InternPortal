@@ -1,100 +1,155 @@
-import { useLocation, useNavigate } from "react-router";
-import AppHeader from "@components/AppHeader";
-import Avatar from "@icons/Avatar";
+import EmptyState from "@components/EmptyState";
+import PageHeader from "@components/PageHeader";
+import SkeletonRows from "@components/Skeleton";
+import { useToast } from "@components/toast/toastContext";
+import { useState } from "react";
 import { cn } from "@lib/cn";
-import { pillClass, sectionCardClass, tableHeadClass } from "@styles/ui";
+import { narrowPageClass, sectionCardClass, tableHeadClass, toggleChipClass } from "@styles/ui";
 import { useAuth } from "../login/useAuth";
-import { useProfileRequests } from "./hooks";
-import { STATUS_META, changedFields, formatDate } from "./utils";
+import RequestRow from "./components/RequestRow";
+import { useRequests } from "./hooks";
+import type { HoursLogRequest, RequestType } from "./types";
+import { hoursDigest, requestColumns } from "./utils";
 
-const CELL = "px-5 py-3.5";
+type StatusFilter = "pending" | "all";
+type TypeFilter = RequestType | "all";
 
+const STATUS_FILTERS: { id: StatusFilter; label: string }[] = [
+  { id: "pending", label: "Waiting for approval" },
+  { id: "all", label: "All" },
+];
+
+const TYPE_FILTERS: { id: TypeFilter; label: string }[] = [
+  { id: "all", label: "All types" },
+  { id: "hours", label: "Hours Log" },
+  { id: "profile", label: "Profile" },
+  { id: "form", label: "Award Form" },
+];
+
+/** One group of filter chips, styled like the Tickets page filters */
+function FilterChips<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  counts,
+}: {
+  label: string;
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (id: T) => void;
+  counts?: Partial<Record<T, number>>;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
+      {options.map((o) => {
+        const active = value === o.id;
+        const count = counts?.[o.id] ?? 0;
+
+        return (
+          <button
+            key={o.id}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(o.id)}
+            className={cn(toggleChipClass(active), "flex items-center gap-1 px-3 font-medium")}>
+            {o.label}
+            {count > 0 && (
+              <span className={cn("rounded-full px-1.5 text-xs", active ? "bg-primary text-white" : "bg-line")}>{count}</span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Request History: profile updates and hour logs in one table, each tagged with
+ * its type and with an "Additional Information" column (the logged work, or the
+ * profile changes).
+ * - Admins see everyone's requests, opening on the ones waiting for approval,
+ *   and approve / reject them here
+ * - Everyone else sees their own requests and the admin's notes
+ */
 export default function HistoryPage() {
   const { user } = useAuth();
-  const { requests, loading, error } = useProfileRequests();
-  const navigate = useNavigate();
-  const location = useLocation();
+  const { requests, loading, error, review } = useRequests();
+  const toast = useToast();
 
+  async function reviewAndConfirm(id: string, decision: Parameters<typeof review>[1], note?: string) {
+    const ok = await review(id, decision, note);
+    if (ok) toast(decision === "approved" ? "Request approved" : "Request rejected");
+    return ok;
+  }
   const isAdmin = user?.role === "admin";
-  const headers = isAdmin ? ["User", "Submitted", "Status", "Changes", "Reviewed"] : ["Submitted", "Status", "Changes", "Admin Note"];
 
-  // Opened directly (e.g. in a new tab) there is no previous page to go back to
-  const goBack = () => (location.key === "default" ? navigate("/") : navigate(-1));
+  const [status, setStatus] = useState<StatusFilter>(isAdmin ? "pending" : "all");
+  const [type, setType] = useState<TypeFilter>("all");
+
+  const ofType = type === "all" ? requests : requests.filter((r) => r.type === type);
+  const visible = status === "all" ? ofType : ofType.filter((r) => r.status === "pending");
+  const pendingCount = ofType.filter((r) => r.status === "pending").length;
+
+  const waitingHours = hoursDigest(
+    requests.filter((r): r is HoursLogRequest => r.type === "hours" && r.status === "pending"),
+  );
 
   return (
-    <div className="min-h-screen">
-      <main className="mx-auto flex max-w-215 flex-col gap-6 px-6 py-8">
-        <div>
-          <h1 className="text-xl font-extrabold">Request History</h1>
-          <p className="mt-1 text-sm text-muted">{isAdmin ? "All profile update requests across users." : "Your profile update requests."}</p>
+    <div className={narrowPageClass}>
+      <PageHeader
+        title="Request History"
+        description={isAdmin ? "Profile updates, hour logs and award forms across all users." : "Your profile updates, hour logs and award forms."}
+      />
+
+      {isAdmin && waitingHours && (
+        <p role="status" className="rounded-card border-l-3 border-primary bg-primary-light px-3.5 py-2.5 text-caption">
+          <strong>{waitingHours.title}.</strong> {waitingHours.body}
+        </p>
+      )}
+
+      {error && <p className="text-caption text-danger">{error}</p>}
+
+      <div className={sectionCardClass}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5">
+          <FilterChips
+            label="Filter by status"
+            options={STATUS_FILTERS}
+            value={status}
+            onChange={setStatus}
+            counts={{ pending: pendingCount }}
+          />
+          <FilterChips label="Filter by type" options={TYPE_FILTERS} value={type} onChange={setType} />
         </div>
 
-        {error && <p className="text-caption text-danger">{error}</p>}
-
-        <div className={sectionCardClass}>
-          {loading || requests.length === 0 ? (
-            <p className="px-6 py-12 text-center text-sm text-subtle">{loading ? "Loading…" : "No requests yet"}</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr>
-                    {headers.map((h) => (
-                      <th key={h} className={tableHeadClass}>
-                        {h.toUpperCase()}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-divider text-caption">
-                  {requests.map((req) => {
-                    const meta = STATUS_META[req.status];
-                    const changes = changedFields(req);
-
-                    return (
-                      <tr key={req.id}>
-                        {isAdmin && (
-                          <td className={CELL}>
-                            <div className="flex items-center gap-2">
-                              <Avatar name={req.userName} size={28} />
-                              <div>
-                                <div className="font-semibold">{req.userName}</div>
-                                <div className="text-2xs text-muted">{req.userEmail}</div>
-                              </div>
-                            </div>
-                          </td>
-                        )}
-                        <td className={cn(CELL, "whitespace-nowrap")}>{formatDate(req.submittedAt)}</td>
-                        <td className={CELL}>
-                          <span className={cn(pillClass, meta.className)}>{meta.label}</span>
-                        </td>
-                        <td className={CELL}>
-                          {changes.length === 0 ? (
-                            <span className="text-xs text-subtle">No changes</span>
-                          ) : (
-                            <div className="flex flex-wrap gap-1">
-                              {changes.map((f) => (
-                                <span key={f.key} className="rounded-md bg-primary-light px-2 py-0.5 text-2xs font-semibold text-primary">
-                                  {f.label}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </td>
-                        {isAdmin ? (
-                          <td className={cn(CELL, "whitespace-nowrap")}>{req.reviewedAt ? formatDate(req.reviewedAt) : "—"}</td>
-                        ) : (
-                          <td className={cn(CELL, "max-w-55 text-muted")}>{req.adminNote || "—"}</td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </main>
+        {loading ? (
+          <SkeletonRows rows={4} label="Loading requests" />
+        ) : visible.length === 0 ? (
+          <EmptyState
+            icon="history"
+            message={status === "pending" ? "Nothing is waiting for approval" : "No requests yet"}
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse">
+              <thead>
+                <tr>
+                  {requestColumns(isAdmin).map((h) => (
+                    <th key={h} className={tableHeadClass}>
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-divider text-caption">
+                {visible.map((req) => (
+                  <RequestRow key={req.id} request={req} isAdmin={isAdmin} onReview={reviewAndConfirm} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

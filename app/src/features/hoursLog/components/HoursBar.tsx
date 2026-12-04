@@ -1,13 +1,18 @@
 import { cn } from "@lib/cn";
+import type { InternshipPeriod } from "../../internConfig/types";
 import type { HourEntry } from "../types";
 import { DAY_LABELS, TODAY } from "../mockData";
+import { formatHours, isInPeriod, shortDate } from "../utils";
 
 interface HoursBarProps {
+  /** Entries to chart (the widget leaves out rejected ones) */
   entries: HourEntry[];
   /** Monday–Friday date keys of the week in view */
   week: string[];
   viewDate: string;
   setViewDate: (d: string) => void;
+  /** Days outside it are dimmed: they can't be logged */
+  period: InternshipPeriod;
 }
 
 /** Height of the tallest bar, in px */
@@ -16,11 +21,19 @@ const BAR_HEIGHT = 40;
 /**
  * Renders bar column for numbers of hours in the selected week
  * - Each bar is also a button to select the `viewDate`
+ * - Days outside the internship are dimmed
  */
-export default function HoursBar({ entries, week, viewDate, setViewDate }: HoursBarProps) {
+export default function HoursBar({ entries, week, viewDate, setViewDate, period }: HoursBarProps) {
   const weekBars = week.map((date, i) => {
     const total = entries.filter((e) => e.date === date).reduce((s, e) => s + e.hours, 0);
-    return { date, label: DAY_LABELS[i] ?? "—", total, isToday: date === TODAY, isSelected: date === viewDate };
+    return {
+      date,
+      label: DAY_LABELS[i] ?? "—",
+      total,
+      isToday: date === TODAY,
+      isSelected: date === viewDate,
+      inPeriod: isInPeriod(date, period),
+    };
   });
 
   const maxBar = Math.max(...weekBars.map((b) => b.total), 8);
@@ -28,7 +41,12 @@ export default function HoursBar({ entries, week, viewDate, setViewDate }: Hours
   return (
     <div className="flex items-end gap-1.5 px-5 pb-3.5">
       {weekBars.map((bar) => (
-        <button key={bar.date} onClick={() => setViewDate(bar.date)} className="flex flex-1 flex-col items-center gap-1">
+        <button
+          key={bar.date}
+          onClick={() => setViewDate(bar.date)}
+          aria-label={`${bar.label} ${shortDate(bar.date)}: ${formatHours(bar.total)} logged${bar.inPeriod ? "" : ", outside your internship"}`}
+          aria-pressed={bar.isSelected}
+          className={cn("flex flex-1 flex-col items-center gap-1", !bar.inPeriod && "opacity-40")}>
           <div className="flex h-10 w-full items-end">
             <div
               className={cn(

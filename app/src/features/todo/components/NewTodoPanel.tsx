@@ -64,10 +64,7 @@ export default function NewTodoPanel({ addTodo }: NewTaskPanelProps) {
                 For myself
               </>
             ) : (
-              <>
-                <span className="text-base">→</span>
-                Delegate to someone
-              </>
+              "Delegate to someone"
             )}
           </button>
         ))}

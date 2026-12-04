@@ -1,22 +1,25 @@
 import { useState, useMemo } from "react";
-import type { FilterConfig, Todo, TodoStore } from "./types";
+import type { FilterConfig, Todo, TodoId, TodoStore } from "./types";
 import type { AssignMode, TodoFilter } from "./types";
 
 /**
  * `useTodos` controls to-do list state, including:
- * - `todos`: to-do list
+ * - `todos`: to-do list, with the team's claimed / assigned tickets (`ticketTodos`) on top
  * - `addTodo()`: add new to-do task
  * - `removeCompletedTodos()` :remove completed to-do
  * - `toggle()`: toggle complete/incomplete to-do task
+ *
+ * Ticket tasks are not stored here: they follow the ticket board, so they leave the
+ * list when the ticket is unclaimed or resolved.
  */
-export function useTodos(initial: Todo[]): TodoStore {
+export function useTodos(initial: Todo[], ticketTodos: Todo[] = []): TodoStore {
   const [todos, setTodos] = useState<Todo[]>(initial);
 
   /**
    * Toggles complete/incomplete given `id`
    */
-  function toggle(id: number) {
-    setTodos(tasks => tasks.map(task => task.id == id ? { ...task, done: !task.done } : task));
+  function toggle(id: TodoId) {
+    setTodos(tasks => tasks.map(task => task.id === id ? { ...task, done: !task.done } : task));
   }
 
   /** Adds new todo given the `Todo` object
@@ -32,7 +35,7 @@ export function useTodos(initial: Todo[]): TodoStore {
     setTodos(tasks => tasks.filter(t => !t.done));
   }
 
-  return { todos, toggle, addTodo, removeCompletedTodos };
+  return { todos: [...ticketTodos, ...todos], toggle, addTodo, removeCompletedTodos };
 }
 
 /**

@@ -5,12 +5,19 @@ import { cn } from "@lib/cn";
  * inline in that component instead.
  */
 
-/** Text input / select / textarea */
-export const inputClass =
-  "rounded-lg border bg-white px-3 py-2 text-sm outline-none transition-colors placeholder:text-subtle focus:border-primary";
+/** Page widths: narrow for forms and lists, wide for the dashboard, Messages and Schedule */
+export const narrowPageClass = "flex w-full max-w-250 flex-col gap-5";
+export const widePageClass = "flex w-full max-w-320 flex-col gap-5";
 
-/** Uppercase field label above an input */
-export const labelClass = "mb-1.5 block text-xs font-semibold tracking-wider";
+/** Text input / select / textarea; a soft blue ring while focused */
+export const inputClass =
+  "rounded-lg border bg-white px-3 py-2 text-sm outline-none transition-colors placeholder:text-subtle focus:border-primary focus:ring-2 focus:ring-primary/15 aria-invalid:border-danger";
+
+/** Field label above an input (sentence case: "Start date", not "START DATE") */
+export const labelClass = "mb-1.5 block text-caption font-semibold";
+
+/** Small label above a value or a group (tiles, detail lists), sentence case */
+export const smallLabelClass = "text-xs font-semibold text-muted";
 
 /** Filled blue call-to-action button */
 export const primaryButtonClass =
@@ -18,9 +25,9 @@ export const primaryButtonClass =
 
 /** Small outline button that turns red on hover (Dismiss, Dismiss completed) */
 export const dismissButtonClass =
-  "rounded-md border px-3.5 py-1 text-xs font-semibold tracking-wider transition-colors hover:border-red-200 hover:bg-red-50 hover:text-danger";
+  "rounded-md border px-3.5 py-1 text-xs font-semibold transition-colors hover:border-red-200 hover:bg-red-50 hover:text-danger";
 
-/** Square outline icon button (expand / close in card headers) */
+/** Square outline icon button (close buttons on dialogs) */
 export const iconButtonClass =
   "flex size-6.5 items-center justify-center rounded-md border transition-colors hover:border-primary hover:bg-primary-light hover:text-primary";
 
@@ -41,13 +48,13 @@ export function pickerFieldClass(open: boolean) {
 }
 
 /** White bordered section used on the Admin and Request History pages */
-export const sectionCardClass = "overflow-hidden rounded-2xl border bg-white";
+export const sectionCardClass = "overflow-hidden rounded-card border bg-white";
 
-/** Uppercase table header cell */
-export const tableHeadClass = "border-b px-5 py-2.5 text-left text-2xs font-bold tracking-wider text-muted";
+/** Table header cell, sentence case */
+export const tableHeadClass = "border-b px-5 py-2.5 text-left text-xs font-semibold text-muted";
 
-/** Small rounded status pill (PENDING / APPROVED / REJECTED) */
+/** Small rounded status pill (PENDING / APPROVED / REJECTED); coloured tags are the one place capitals stay */
 export const pillClass = "inline-block rounded-full px-2.5 py-0.5 text-2xs font-bold tracking-wider";
 
 /** Light-blue panel that wraps the inline "create" forms */
-export const formPanelClass = "flex flex-col gap-2 rounded-xl border border-primary/20 bg-primary-light p-3.5";
+export const formPanelClass = "flex flex-col gap-2 rounded-card border border-primary/20 bg-primary-light p-3.5";

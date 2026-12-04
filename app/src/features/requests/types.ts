@@ -1,23 +1,64 @@
+import type { FormSnapshot } from "../forms/types";
+import type { HourLog } from "../hoursLog/types";
 import type { Profile } from "../login/types";
 
 export type RequestStatus = "pending" | "approved" | "rejected";
 export type ReviewDecision = Exclude<RequestStatus, "pending">;
 
-export interface ProfileUpdateRequest {
+/** What the user is asking an admin to approve */
+export type RequestType = "profile" | "hours" | "form";
+
+/** Fields every request has, whatever its type */
+interface BaseRequest {
   id: string;
+  type: RequestType;
   userId: string;
   userEmail: string;
   userName: string;
   submittedAt: string;
   status: RequestStatus;
-  oldProfile: Profile;
-  newProfile: Profile;
   reviewedAt?: string;
   adminNote?: string;
 }
 
-/** Profile-review outcomes, plus ticket alerts for the digital team */
-export type NotificationKind = ReviewDecision | "ticket" | "ticketResolved";
+/** A change to an existing profile; approving it applies `newProfile` */
+export interface ProfileUpdateRequest extends BaseRequest {
+  type: "profile";
+  oldProfile: Profile;
+  newProfile: Profile;
+}
+
+/** Hours an intern logged; they count toward the requirements once approved */
+export interface HoursLogRequest extends BaseRequest {
+  type: "hours";
+  log: HourLog;
+}
+
+/** A submitted award form; `form` keeps the exact wording that was signed */
+export interface AwardFormRequest extends BaseRequest {
+  type: "form";
+  form: FormSnapshot;
+}
+
+export type PortalRequest = ProfileUpdateRequest | HoursLogRequest | AwardFormRequest;
+
+/**
+ * Profile-review outcomes, ticket alerts (new, claimed, assigned, unclaimed, resolved), the
+ * one rolling notice that tells admins which interns have hour logs waiting, and
+ * events / meetings scheduled (or cancelled) on the Schedule page
+ */
+export type NotificationKind =
+  | ReviewDecision
+  | "ticket"
+  | "ticketClaimed"
+  | "ticketAssigned"
+  | "ticketUnclaimed"
+  | "ticketResolved"
+  | "hoursPending"
+  | "formSubmitted"
+  | "event"
+  | "meeting"
+  | "eventCancelled";
 
 export interface UserNotification {
   /** Numeric so it can be shown through the existing Announcement widget */

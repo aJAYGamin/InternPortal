@@ -1,7 +1,9 @@
+import { Link } from "react-router";
 import type { Announcement } from "../types";
 import TagBadge from "@components/badges/TagBadge";
 import { cn } from "@lib/cn";
 import { dismissButtonClass } from "@styles/ui";
+import LinkedText from "./LinkedText";
 
 interface AnnContentProps {
   ann: Announcement;
@@ -10,42 +12,60 @@ interface AnnContentProps {
   deleteAnn: (id: number) => void;
 }
 
-/** Pinned notices: profile decisions green/red, ticket alerts pink, resolved tickets green */
-const NOTICE_CLASSES: Record<string, { row: string; chevron: string }> = {
-  Approved: { row: "bg-secondary/7", chevron: "text-secondary" },
-  Rejected: { row: "bg-red-50", chevron: "text-danger" },
-  Ticket: { row: "bg-tertiary/7", chevron: "text-tertiary" },
-  Resolved: { row: "bg-secondary/7", chevron: "text-secondary" },
+/**
+ * Pinned notices stay white with a coloured bar on the left (and their coloured tag):
+ * profile decisions green/red, ticket alerts pink, claimed tickets amber, assigned blue,
+ * unclaimed grey, resolved green, events blue / pink, and the admins' hour-approval roll-up blue
+ */
+const NOTICE_BARS: Record<string, string> = {
+  Approved: "border-l-secondary",
+  Rejected: "border-l-danger",
+  Ticket: "border-l-tertiary",
+  Resolved: "border-l-secondary",
+  Claimed: "border-l-amber-500",
+  Assigned: "border-l-primary",
+  Unclaimed: "border-l-slate-300",
+  "Award Form": "border-l-amber-500",
+  "Hours Approval": "border-l-primary",
+  Event: "border-l-primary",
+  Meeting: "border-l-tertiary",
+  Cancelled: "border-l-danger",
 };
 
 /* Renders the content of the annoucement
-- Title
-- Body (only when the user expand the announcement)
+- Title, and who posted it and who it went to (posted announcements)
+- Body (only when the user expand the announcement); web and email addresses in it are links
 - delete function
 */
 export default function AnnContent({ ann, toggleAnnBody, openIds, deleteAnn }: AnnContentProps) {
-  const notice = NOTICE_CLASSES[ann.tag];
+  // Every row has the bar's width so titles line up; only pinned notices colour it
+  const bar = ann.pinned ? (NOTICE_BARS[ann.tag] ?? "border-l-primary") : "border-l-transparent";
   const isOpen = openIds.has(ann.id);
 
   return (
-    <div className={cn("border-b border-divider", notice?.row)}>
+    <div className={cn("border-b border-l-4 border-b-divider", bar)}>
       <div
         role="button"
         tabIndex={0}
         onClick={() => toggleAnnBody(ann.id)}
         onKeyDown={(e) => e.key === "Enter" && toggleAnnBody(ann.id)}
-        className={cn("flex items-start gap-2.5 px-5 py-3 text-left transition-colors", !notice && "hover:bg-hover")}>
+        className="flex items-start gap-2.5 py-3 pr-5 pl-4 text-left transition-colors hover:bg-hover">
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex flex-wrap items-center gap-2">
             <TagBadge label={ann.tag} />
-            <span className="text-xs tracking-wide">{ann.date}</span>
+            <span className="text-xs text-muted">{ann.date}</span>
           </div>
           <div className="leading-snug font-semibold">{ann.title}</div>
+          {ann.postedBy && (
+            <div className="mt-0.5 text-xs text-muted">
+              Posted by {ann.postedBy}
+              {ann.audience && ` · To ${ann.audience === "Everyone" ? "everyone" : ann.audience}`}
+            </div>
+          )}
         </div>
         <span
           className={cn(
-            "mt-px shrink-0 text-lg leading-none transition-transform",
-            notice?.chevron ?? "text-primary",
+            "mt-px shrink-0 text-lg leading-none text-muted transition-transform",
             isOpen ? "-rotate-90" : "rotate-90",
           )}>
           ›
@@ -53,11 +73,24 @@ export default function AnnContent({ ann, toggleAnnBody, openIds, deleteAnn }: A
       </div>
 
       {isOpen && (
-        <div className="px-5 pb-3.5">
-          {ann.body && <p className="mb-2.5 text-sm leading-relaxed">{ann.body}</p>}
-          <button onClick={() => deleteAnn(ann.id)} className={dismissButtonClass}>
-            Dismiss
-          </button>
+        <div className="pr-5 pb-3.5 pl-4">
+          {ann.body && (
+            <p className="mb-2.5 text-sm leading-relaxed whitespace-pre-wrap">
+              <LinkedText text={ann.body} />
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {ann.action && (
+              <Link
+                to={ann.action.to}
+                className="rounded-md bg-primary px-3.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-primary-dark">
+                {ann.action.label}
+              </Link>
+            )}
+            <button onClick={() => deleteAnn(ann.id)} className={dismissButtonClass}>
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
     </div>

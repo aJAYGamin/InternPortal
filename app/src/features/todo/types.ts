@@ -1,12 +1,17 @@
 export interface Todo {
-  id: number
+  /** Numbers for tasks added in the widget; "ticket-<id>" for tasks that come from claimed / assigned tickets */
+  id: TodoId
   text: string
   done: boolean
   author: string      // who created / delegated it
   assignee: string    // who should do it
   priority: "low" | "medium" | "high"
   delegated: boolean  // true when author !== assignee
+  /** Set when the task is a tech support ticket someone claimed or was assigned */
+  ticketId?: string
 }
+
+export type TodoId = number | string
 
 export type TodoFilter = "all" | "mine" | "delegated-out" | "done"
 export type AssignMode = "self" | "delegate"
@@ -19,7 +24,7 @@ export interface FilterConfig {
 
 export interface TodoStore {
   todos: Todo[],
-  toggle: (id: number) => void, // toggle incomplete/complete state
+  toggle: (id: TodoId) => void, // toggle incomplete/complete state (ticket tasks are resolved on the Tickets page instead)
   addTodo: (todo: Omit<Todo, "id">) => void,
   removeCompletedTodos: () => void
 }

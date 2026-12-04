@@ -5,6 +5,7 @@ import { inputClass, primaryButtonClass } from "@styles/ui";
 import type { DmMessage } from "../types";
 import { senderDisplayName } from "../utils/dmFormat";
 import { DM_USERS } from "../mockData";
+import EmojiMenu from "./EmojiMenu";
 
 interface MessageComposerProps {
   authId: string;
@@ -17,7 +18,7 @@ interface MessageComposerProps {
   onCancelReply: () => void;
 }
 
-/** Bottom-of-thread composer: optional reply bar, text input, send button. */
+/** Bottom-of-thread composer: optional reply bar, emoji menu, text input, send button. */
 export default function MessageComposer(props: MessageComposerProps) {
   const { placeholder, draft, onDraftChange, onSend, replyTo, onCancelReply, inputRef, authId } = props;
 
@@ -28,11 +29,25 @@ export default function MessageComposer(props: MessageComposerProps) {
     }
   }
 
+  /** Puts the emoji where the cursor was (replacing any selected text), then puts the cursor after it */
+  function insertEmoji(emoji: string) {
+    const input = inputRef.current;
+    const start = input?.selectionStart ?? draft.length;
+    const end = input?.selectionEnd ?? draft.length;
+    onDraftChange(draft.slice(0, start) + emoji + draft.slice(end));
+    const caret = start + emoji.length;
+    requestAnimationFrame(() => {
+      input?.focus();
+      input?.setSelectionRange(caret, caret);
+    });
+  }
+
   return (
     <>
       {replyTo && <ReplyBar authId={authId} replyTo={replyTo} onCancel={onCancelReply} />}
 
-      <div className="flex shrink-0 gap-2 border-t border-divider px-5 py-3">
+      <div className="flex shrink-0 items-center gap-2 px-5 py-3">
+        <EmojiMenu onPick={insertEmoji} />
         <input
           ref={inputRef}
           value={draft}

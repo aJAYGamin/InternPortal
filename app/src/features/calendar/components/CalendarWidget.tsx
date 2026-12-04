@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import Card from "@components/Card";
 import CardHeader from "@components/CardHeader";
+import EmptyState from "@components/EmptyState";
 import { toggleChipClass } from "@styles/ui";
 import CalendarGrid from "./CalendarGrid";
 import EventEntry from "./EventEntry";
@@ -11,8 +12,6 @@ import type { CalendarStore } from "../types";
 
 interface CalendarWidgetProps {
   calendarStore: CalendarStore;
-  onExpand?: () => void;
-  onClose?: () => void;
 }
 
 const NAV_BTN = "flex size-6.5 items-center justify-center rounded-md border text-base transition-colors hover:bg-primary-light";
@@ -23,7 +22,7 @@ const NAV_BTN = "flex size-6.5 items-center justify-center rounded-md border tex
  * - Events for the selected day
  * - Add and remove events
  */
-export default function CalendarWidget({ calendarStore, onExpand, onClose }: CalendarWidgetProps) {
+export default function CalendarWidget({ calendarStore }: CalendarWidgetProps) {
   const { events, addEvent, removeEvent } = calendarStore;
   const { viewYear, viewMonth, selectedDay, selectDay, setSelectedDay, prevMonth, nextMonth, cells, isCurrentMonth, today } =
     useCalendarView();
@@ -76,8 +75,6 @@ export default function CalendarWidget({ calendarStore, onExpand, onClose }: Cal
     <Card>
       <CardHeader
         title={`${MONTHS[viewMonth]} ${viewYear}`}
-        onExpand={onExpand}
-        onClose={onClose}
         action={
           <div className="flex items-center gap-1">
             <button
@@ -109,12 +106,12 @@ export default function CalendarWidget({ calendarStore, onExpand, onClose }: Cal
       />
 
       {/* Events panel */}
-      <div className="border-t border-divider px-5 pt-2.5 pb-1.5">
+      <div className="border-t border-divider px-5 pt-2.5 pb-1">
         {selectedDay ? (
           <>
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs tracking-wider">
-                {MONTHS[viewMonth].toUpperCase()} {selectedDay}
+              <span className="text-sm font-semibold">
+                {MONTHS[viewMonth]} {selectedDay}
               </span>
               {addButton}
             </div>
@@ -128,13 +125,13 @@ export default function CalendarWidget({ calendarStore, onExpand, onClose }: Cal
                 ))}
               </div>
             ) : (
-              !adding && <p className="pb-3 text-sm">No events — add one above</p>
+              !adding && <EmptyState compact icon="schedule" message="No events on this day" className="py-3" />
             )}
           </>
         ) : (
           <>
             <div className={adding ? "flex items-center justify-between pb-2" : "flex items-center justify-between pb-3"}>
-              <span className="text-sm">Select a day to view events</span>
+              <span className="text-sm text-muted">Select a day to see its events</span>
               {addButton}
             </div>
             {adding && <NewEventForm form={form} post={post} />}

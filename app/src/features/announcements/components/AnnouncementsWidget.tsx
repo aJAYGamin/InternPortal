@@ -1,5 +1,8 @@
+import { useEffect } from "react";
 import Card from "@components/Card";
 import CardHeader from "@components/CardHeader";
+import EmptyState from "@components/EmptyState";
+import { useToast } from "@components/toast/toastContext";
 import { usePostAnnouncements } from "../hooks";
 import PostAnnButton from "./PostAnnButton";
 import PostAnnForm from "./PostAnnForm";
@@ -8,40 +11,35 @@ import type { AnnouncementStore } from "../types";
 
 interface AnnouncementsWidgetProps {
   annStore: AnnouncementStore;
-  onExpand?: () => void;
-  onClose?: () => void;
 }
 
 /**
  * Renders the announcements card, including:
- * - the "+ Post" button and the new-announcement form
- * - the list (personal notices first, then team announcements)
+ * - the "+ Post" button and the new-announcement form, for admins and people they allow
+ * - the list (personal notices first, then the announcements sent to this user)
  */
-export default function AnnouncementsWidget({ annStore, onExpand, onClose }: AnnouncementsWidgetProps) {
-  const { anns, openIds, pushAnn, toggleBody, deleteAnn } = annStore;
-  const form = usePostAnnouncements();
+export default function AnnouncementsWidget({ annStore }: AnnouncementsWidgetProps) {
+  const { anns, openIds, canPost, refresh, pushAnn, toggleBody, deleteAnn } = annStore;
+  const toast = useToast();
+  const form = usePostAnnouncements(pushAnn, () => toast("Announcement posted"));
 
-  function post() {
-    // pushAnn returns null for an invalid announcement; keep the form open then
-    if (pushAnn(form.title, form.body, form.tag)) form.reset();
-  }
+  // Checked again on each visit, so permission an admin just gave (or took away) applies
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
 
   return (
     <Card>
       <CardHeader
         title="Announcements"
         count={anns.length}
-        onExpand={onExpand}
-        onClose={onClose}
-        action={<PostAnnButton isFormOpen={form.composing} setFormOpen={form.setComposing} />}
+        action={canPost ? <PostAnnButton isFormOpen={form.composing} setFormOpen={form.setComposing} /> : undefined}
       />
 
-      {form.composing && <PostAnnForm form={form} onPost={post} />}
+      {canPost && form.composing && <PostAnnForm form={form} />}
 
       {anns.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm opacity-45">
-          You're all caught up — no announcements
-        </p>
+        <EmptyState icon="bell" message="You're all caught up" hint="New announcements and notices for you show up here." />
       ) : (
         anns.map((ann) => (
           <AnnContent key={ann.id} ann={ann} openIds={openIds} toggleAnnBody={toggleBody} deleteAnn={deleteAnn} />

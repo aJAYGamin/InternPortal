@@ -16,6 +16,13 @@ export interface Ticket {
   urgency: TicketUrgency;
   status: TicketStatus;
   createdAt: string;
+  /** Intern working on it: they claimed it, or an admin / Intern Leader assigned it */
+  assigneeId?: string;
+  assigneeName?: string;
+  /** Set when it was assigned rather than claimed */
+  assignedById?: string;
+  assignedByName?: string;
+  assignedAt?: string;
   resolvedAt?: string;
   resolvedByName?: string;
   /** Required from the intern who fixed it: what's new after the fix */
@@ -23,3 +30,10 @@ export interface Ticket {
 }
 
 export type NewTicket = Pick<Ticket, "title" | "description" | "category" | "urgency">;
+
+/** An intern (or Intern Leader) a ticket can be assigned to */
+export interface TicketAssignee {
+  id: string;
+  name: string;
+  email: string;
+}

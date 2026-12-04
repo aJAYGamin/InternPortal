@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { internConfigApi } from "../../lib/internConfigApi";
-import type { InternConfig } from "./types";
+import type { InternConfig, InternRequirementsPatch } from "./types";
 
-/** Admin view of every intern and their weekly hours target */
+/** Admin view of every intern with their hours targets and internship dates */
 export function useInternConfig() {
   const [interns, setInterns] = useState<InternConfig[]>([]);
   const [loading, setLoading] = useState(true);
@@ -16,19 +16,18 @@ export function useInternConfig() {
     });
   }, []);
 
-  /** Applies one target to all `ids`. Returns true when saved. */
-  async function setWeeklyHours(ids: string[], hours: number) {
-    const { error } = await internConfigApi.setWeeklyHours(ids, hours);
-    if (error) {
-      setError(error.message);
+  /** Applies the same changes to all `ids`; fields left out of `patch` stay as they are. Returns true when saved. */
+  async function updateInterns(ids: string[], patch: InternRequirementsPatch) {
+    const { data, error } = await internConfigApi.updateInterns(ids, patch);
+    if (error || !data) {
+      setError(error?.message ?? "Could not save the changes");
       return false;
     }
 
     setError("");
-    const targets = new Set(ids);
-    setInterns((list) => list.map((i) => (targets.has(i.id) ? { ...i, weeklyHours: hours } : i)));
+    setInterns((list) => list.map((i) => (data[i.id] ? { ...i, ...data[i.id] } : i)));
     return true;
   }
 
-  return { interns, loading, error, setWeeklyHours };
+  return { interns, loading, error, updateInterns };
 }

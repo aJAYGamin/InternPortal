@@ -1,6 +1,9 @@
 import type { Session, AuthChangeEvent, AuthError, AuthListener, User } from "./supabase.types";
 import type { MockUser, Profile, UserRole } from "../features/login/types";
 import { MOCK_USERS } from "../features/login/mockData";
+import { SEED_TITLES } from "../features/titles/mockData";
+import type { Title } from "../features/titles/types";
+import { TITLES_KEY, readList } from "./mockStore";
 
 const STORAGE_KEY = "mock-supabase-session";
 const USERS_KEY = "mock-supabase-users";
@@ -33,7 +36,8 @@ export function writeSession(session: Session | null): void {
 export function readUsers(): MockUser[] {
   try {
     const raw = localStorage.getItem(USERS_KEY);
-    if (raw) return JSON.parse(raw);
+    // Accounts saved before titles existed have no title or department yet
+    if (raw) return (JSON.parse(raw) as MockUser[]).map((u) => ({ ...u, titleId: u.titleId ?? null, department: u.department ?? "" }));
   } catch {
     // fall through to the seed data
   }
@@ -118,7 +122,34 @@ async function listUsers(): Promise<{ data: { users: User[] }; error: AuthError 
   return { data: { users: readUsers().map(toPublicUser) }, error: null };
 }
 
-async function createUser({ email, password, role }: { email: string; password: string; role: UserRole }): Promise<UserResponse> {
+/** Admin-chosen account details; admins have neither a title nor a department */
+type AccountAttrs = Partial<Pick<User, "role" | "profile" | "titleId" | "department" | "canScheduleEvents" | "canPostAnnouncements">>;
+
+/** Why a role / title combination can't be saved, or null. Department is optional free text. */
+function accountError(role: UserRole | null, titleId: string | null): string | null {
+  if (role === null || role === "admin") return null;
+  if (!titleId) return "Choose a title";
+  if (!readList<Title>(TITLES_KEY, SEED_TITLES).some((t) => t.id === titleId)) return "That title doesn't exist";
+  return null;
+}
+
+/**
+ * Admin only. Every account except an admin needs a title (from the admin-managed list)
+ * (department is optional); the account joins that title's group chat straight away.
+ */
+async function createUser({
+  email,
+  password,
+  role,
+  titleId = null,
+  department = "",
+}: {
+  email: string;
+  password: string;
+  role: UserRole;
+  titleId?: string | null;
+  department?: string;
+}): Promise<UserResponse> {
   await delay(300);
   if (!isAdmin()) return { data: { user: null }, error: forbidden };
 
@@ -127,7 +158,19 @@ async function createUser({ email, password, role }: { email: string; password: 
     return { data: { user: null }, error: { message: "A user with that email already exists", status: 422 } };
   }
 
-  const created: MockUser = { id: crypto.randomUUID(), email: email.trim(), password, role, profile: null };
+  const invalid = accountError(role, titleId);
+  if (invalid) return { data: { user: null }, error: { message: invalid, status: 400 } };
+
+  const isAdminRole = role === "admin";
+  const created: MockUser = {
+    id: crypto.randomUUID(),
+    email: email.trim(),
+    password,
+    role,
+    profile: null,
+    titleId: isAdminRole ? null : titleId,
+    department: isAdminRole ? "" : department.trim(),
+  };
   writeUsers([...users, created]);
 
   return { data: { user: toPublicUser(created) }, error: null };
@@ -155,7 +198,7 @@ async function updateUser({ profile }: { profile: Profile }): Promise<UserRespon
   return { data: { user }, error: null };
 }
 
-async function updateUserById(id: string, attrs: Partial<Pick<User, "role" | "profile">>): Promise<UserResponse> {
+async function updateUserById(id: string, attrs: AccountAttrs): Promise<UserResponse> {
   await delay(300);
   if (!isAdmin()) return { data: { user: null }, error: forbidden };
 
@@ -163,7 +206,12 @@ async function updateUserById(id: string, attrs: Partial<Pick<User, "role" | "pr
   const target = users.find((u) => u.id === id);
   if (!target) return { data: { user: null }, error: { message: "User not found", status: 404 } };
 
-  const updated = { ...target, ...attrs };
+  const updated = { ...target, ...attrs, ...(attrs.department !== undefined && { department: attrs.department.trim() }) };
+  // A title change must still leave a valid title for interns and NorthStar members
+  if (attrs.titleId !== undefined) {
+    const invalid = accountError(updated.role, updated.titleId);
+    if (invalid) return { data: { user: null }, error: { message: invalid, status: 400 } };
+  }
   writeUsers(users.map((u) => (u.id === id ? updated : u)));
 
   return { data: { user: toPublicUser(updated) }, error: null };
